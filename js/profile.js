@@ -60,7 +60,6 @@ export function normalizeProfile(p = {}) {
     theme: THEMES[p.theme] ? p.theme : 'bordo',
     accent: validHex(p.accent),
     font: p.font === 'modern' ? 'modern' : 'classic',
-    newyear: p.newyear !== false,
     links: links.slice(0, 20).map((l, i) => ({
       id: clip(l.id || `l${i}${Date.now().toString(36)}`, 24),
       type: LINK_TYPES[l.type] ? l.type : 'link',
@@ -211,118 +210,6 @@ function markup(html, cls) {
 const CARD_ARCS = '<svg viewBox="0 0 856 540" preserveAspectRatio="none" aria-hidden="true"><path d="M-10 160 C 150 125 290 60 410 -10"/><path d="M470 560 C 600 455 735 395 870 372"/></svg>';
 const PAGE_ARCS = '<svg viewBox="0 0 400 900" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><path d="M-30 250 C 110 205 250 100 330 -20"/><path d="M40 930 C 150 820 290 760 440 735"/></svg>';
 
-function firBranches() {
-  // Еловые ветки в стиле линейной золотой графики, как на карточке.
-  const lines = [];
-  const branch = (x0, y0, cx, cy, x2, y2) => {
-    lines.push(`<path d="M${x0} ${y0} Q${cx} ${cy} ${x2} ${y2}"/>`);
-    for (let t = 0.06; t < 0.97; t += 0.055) {
-      const px = (1 - t) ** 2 * x0 + 2 * (1 - t) * t * cx + t * t * x2;
-      const py = (1 - t) ** 2 * y0 + 2 * (1 - t) * t * cy + t * t * y2;
-      let tx = 2 * (1 - t) * (cx - x0) + 2 * t * (x2 - cx);
-      let ty = 2 * (1 - t) * (cy - y0) + 2 * t * (y2 - cy);
-      const len = Math.hypot(tx, ty); tx /= len; ty /= len;
-      const nx = -ty, ny = tx;
-      const L = 15 * (1 - t * 0.55);
-      for (const s of [1, -1]) {
-        const ex = px + (tx * 0.62 + nx * 0.78 * s) * L;
-        const ey = py + (ty * 0.62 + ny * 0.78 * s) * L;
-        lines.push(`<path d="M${px.toFixed(1)} ${py.toFixed(1)} L${ex.toFixed(1)} ${ey.toFixed(1)}"/>`);
-      }
-    }
-  };
-  branch(8, 22, 78, 14, 150, 50);
-  branch(312, 18, 244, 10, 172, 50);
-  const bauble = (x, y, r, top) => `<path d="M${x} ${top} L${x} ${y - r - 3}"/><rect x="${x - 3.5}" y="${y - r - 4}" width="7" height="4" rx="1"/><circle cx="${x}" cy="${y}" r="${r}"/><path d="M${x - r * 0.55} ${y - r * 0.15} a${r * 0.6} ${r * 0.6} 0 0 1 ${r * 0.5} -${r * 0.5}"/>`;
-  const star = (x, y, r) => {
-    const pts = [];
-    for (let i = 0; i < 10; i++) {
-      const a = -Math.PI / 2 + (i * Math.PI) / 5;
-      const rr = i % 2 ? r * 0.45 : r;
-      pts.push(`${(x + Math.cos(a) * rr).toFixed(1)},${(y + Math.sin(a) * rr).toFixed(1)}`);
-    }
-    return `<polygon points="${pts.join(' ')}"/>`;
-  };
-  return `<svg viewBox="0 0 320 120" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${lines.join('')}${bauble(160, 84, 15, 50)}${bauble(112, 76, 8, 52)}${bauble(214, 72, 9, 46)}${star(160, 14, 9)}</svg>`;
-}
-
-function garland() {
-  const wrap = h('div', { class: 'bt-garland', 'aria-hidden': 'true' });
-  wrap.append(markup('<svg viewBox="0 0 400 50" preserveAspectRatio="none"><path d="M0 6 Q50 44 100 6 Q150 44 200 6 Q250 44 300 6 Q350 44 400 6"/></svg>', 'bt-garland-wire'));
-  const colors = ['#F4D58D', '#E8574A', '#FFF1D6', '#5FBF8A'];
-  let n = 0;
-  for (let s = 0; s < 4; s++) {
-    const x0 = s * 100, cx = x0 + 50, x2 = x0 + 100;
-    for (const t of [0.2, 0.4, 0.6, 0.8]) {
-      const x = (1 - t) ** 2 * x0 + 2 * (1 - t) * t * cx + t * t * x2;
-      const y = (1 - t) ** 2 * 6 + 2 * (1 - t) * t * 44 + t * t * 6;
-      const b = h('span', { class: 'bt-bulb' });
-      b.style.left = (x / 4) + '%';
-      b.style.top = (y + 1) + 'px';
-      b.style.color = colors[n % 4];
-      b.style.setProperty('--d', ((n * 0.37) % 2.6).toFixed(2) + 's');
-      wrap.append(b);
-      n++;
-    }
-  }
-  return wrap;
-}
-
-function greeting(date = new Date()) {
-  const m = date.getMonth(), y = date.getFullYear();
-  if (m >= 10) return `С наступающим ${y + 1}!`;
-  if (m <= 1) return `С Новым ${y} годом!`;
-  return 'С Новым годом!';
-}
-
-function startSnow(canvas, host) {
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const ctx = canvas.getContext('2d');
-  let flakes = [], raf = 0, visible = false, w = 0, hgt = 0;
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const resize = () => {
-    w = host.clientWidth; hgt = host.clientHeight;
-    canvas.width = w * dpr; canvas.height = hgt * dpr;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const count = Math.min(70, Math.round(w / 7));
-    flakes = Array.from({ length: count }, () => ({
-      x: Math.random() * w, y: Math.random() * hgt,
-      r: 0.8 + Math.random() * 1.9, v: 0.25 + Math.random() * 0.6,
-      p: Math.random() * Math.PI * 2, a: 0.35 + Math.random() * 0.5,
-    }));
-    draw();
-  };
-  const draw = () => {
-    ctx.clearRect(0, 0, w, hgt);
-    for (const f of flakes) {
-      ctx.globalAlpha = f.a;
-      ctx.beginPath();
-      ctx.arc(f.x + Math.sin(f.p) * 6, f.y, f.r, 0, Math.PI * 2);
-      ctx.fillStyle = '#FFF8EC';
-      ctx.fill();
-    }
-  };
-  const tick = () => {
-    for (const f of flakes) {
-      f.y += f.v; f.p += 0.012;
-      if (f.y > hgt + 4) { f.y = -4; f.x = Math.random() * w; }
-    }
-    draw();
-    raf = visible ? requestAnimationFrame(tick) : 0;
-  };
-  const ro = new ResizeObserver(resize);
-  ro.observe(host);
-  let io = null;
-  if (!reduce) {
-    io = new IntersectionObserver(([e]) => {
-      visible = e.isIntersecting;
-      if (visible && !raf) raf = requestAnimationFrame(tick);
-    });
-    io.observe(host);
-  }
-  return () => { ro.disconnect(); io && io.disconnect(); cancelAnimationFrame(raf); visible = false; };
-}
-
 function vcard(prof, pageUrl) {
   const esc = (s) => String(s).replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/([,;])/g, '\\$1');
   const tel = prof.links.find((l) => l.on && (l.type === 'phone' || l.type === 'whatsapp') && phoneDigits(l.value));
@@ -441,17 +328,8 @@ export function render(raw, root, opts = {}) {
     }
   }
 
-  /* Новый год и «хотите такую же» */
-  const end = h('section', { class: 'bt-end' + (prof.newyear ? ' bt-end--ny' : '') });
-  if (prof.newyear) {
-    const canvas = h('canvas', { class: 'bt-snow', 'aria-hidden': 'true' });
-    end.append(garland(), canvas,
-      h('div', { class: 'bt-ny' },
-        markup(firBranches(), 'bt-fir'),
-        h('p', { class: 'bt-ny-title' }, greeting()),
-      ));
-    cleanups.push(startSnow(canvas, end));
-  }
+  /* «Хотите такую же визитку?» */
+  const end = h('section', { class: 'bt-end' });
 
   const phone = phoneDigits(opts.sellerPhone || '');
   if (phone) {
@@ -459,9 +337,7 @@ export function render(raw, root, opts = {}) {
     const msg = encodeURIComponent(`Здравствуйте! Хочу NFC-визитку${who}.`);
     end.append(h('div', { class: 'bt-promo' },
       h('h2', { class: 'bt-promo-title' }, 'Хотите такую же визитку?'),
-      h('p', { class: 'bt-promo-text' }, prof.newyear
-        ? 'Карта с NFC-чипом и своей страницей: приложили телефон — и клиент уже у вас в WhatsApp. Хороший подарок к Новому году.'
-        : 'Карта с NFC-чипом и своей страницей: приложили телефон — и клиент уже у вас в WhatsApp.'),
+      h('p', { class: 'bt-promo-text' }, 'Карта с NFC-чипом и своей страницей: приложили телефон — и клиент уже у вас в WhatsApp.'),
       h('div', { class: 'bt-promo-actions' },
         h('a', { class: 'bt-cta', href: `https://wa.me/${phone}?text=${msg}`, target: '_blank', rel: 'noopener noreferrer' },
           markup(ICONS.whatsapp, 'bt-cta-ico'), 'Заказать в WhatsApp'),
@@ -470,7 +346,7 @@ export function render(raw, root, opts = {}) {
       ),
     ));
   }
-  wrap.append(end);
+  if (end.childElementCount) wrap.append(end);
 
   const foot = h('footer', { class: 'bt-foot' },
     h('span', null, `NFC-визитка ${opts.sellerBrand || 'BIRTAP'}`),

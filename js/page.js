@@ -1,4 +1,4 @@
-import { CONFIG } from './config.js';
+import { CONFIG, isConfigured } from './config.js';
 import { render } from './profile.js';
 import { fetchPublicProfile } from './store.js';
 
@@ -9,7 +9,7 @@ const slug = (params.get('u') || params.get('id') || CONFIG.DEFAULT_SLUG || '').
 const opts = {
   sellerPhone: CONFIG.SELLER_PHONE,
   sellerBrand: CONFIG.SELLER_BRAND,
-  cabinetUrl: 'cabinet.html',
+  cabinetUrl: isConfigured() ? 'cabinet.html' : '',
   pageUrl: location.href,
 };
 

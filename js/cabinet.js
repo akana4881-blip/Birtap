@@ -16,7 +16,7 @@ const UI = {
 };
 
 const BLANK = () => normalizeProfile({
-  name: '', subtitle: '', about: '', theme: 'bordo', newyear: true,
+  name: '', subtitle: '', about: '', theme: 'bordo',
   links: [
     { id: uid(), type: 'whatsapp', value: '' },
     { id: uid(), type: 'instagram', value: '' },
@@ -206,7 +206,6 @@ function fillForm() {
   for (const el of $$('[data-field]')) el.value = profile[el.dataset.field] || '';
   $(`#themes input[value="${profile.theme}"]`).checked = true;
   $(`input[name="font"][value="${profile.font}"]`).checked = true;
-  $('#newyear').checked = profile.newyear;
   syncAccent();
   syncAvatar();
   syncAbout();
@@ -536,7 +535,6 @@ function bindEditor() {
   $('#accent').addEventListener('input', (e) => { profile.accent = e.target.value; $('#accent-reset').hidden = false; changed(); });
   $('#accent-reset').addEventListener('click', () => { profile.accent = ''; syncAccent(); changed(); });
   $$('input[name="font"]').forEach((r) => r.addEventListener('change', () => { profile.font = r.value; changed(); }));
-  $('#newyear').addEventListener('change', (e) => { profile.newyear = e.target.checked; changed(); });
 
   // Кнопки
   $('#add-type').append(...typeOptions('telegram'));
