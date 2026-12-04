@@ -1,10 +1,11 @@
-// Где хранятся страницы клиентов.
+// Где хранятся визитки клиентов.
 // С ключами Supabase в config.js — в базе (вход по email и паролю).
 // Без ключей — демо-режим: данные только в localStorage этого браузера.
 
 import { CONFIG, isConfigured } from './config.js';
 
-const DEMO_KEY = 'birtap:demo-profile';
+const DEMO_PAGES = 'birtap:demo-pages';
+const DEMO_OLD = 'birtap:demo-profile';
 const DEMO_FEEDBACK = 'birtap:demo-feedback';
 const DEMO_RATINGS = 'birtap:demo-ratings';
 const SUPABASE_LIB = new URL('./vendor/supabase.js', import.meta.url).href;
@@ -15,13 +16,11 @@ export const SLUG_RE = /^[a-z0-9][a-z0-9-]{2,31}$/;
 export async function fetchPublicProfile(slug) {
   if (!SLUG_RE.test(slug)) return null;
   if (!isConfigured()) {
-    const saved = readDemo();
-    return saved && saved.slug === slug ? saved.data : null;
+    const page = demoPages().find((p) => p.slug === slug);
+    return page ? page.data : null;
   }
-  const url = `${CONFIG.SUPABASE_URL.replace(/\/$/, '')}/rest/v1/profiles?slug=eq.${encodeURIComponent(slug)}&select=data`;
-  const res = await fetch(url, {
-    headers: { apikey: CONFIG.SUPABASE_ANON_KEY },
-  });
+  const url = `${apiBase()}/profiles?slug=eq.${encodeURIComponent(slug)}&select=data`;
+  const res = await fetch(url, { headers: { apikey: CONFIG.SUPABASE_ANON_KEY } });
   if (!res.ok) throw new Error(`Supabase ответил ${res.status}`);
   const rows = await res.json();
   return rows[0] ? rows[0].data : null;
@@ -35,7 +34,7 @@ const anonHeaders = () => ({
   Prefer: 'return=minimal',
 });
 
-/** «Что-то пошло не так»: сообщение владельцу страницы. Видит его только владелец, в кабинете. */
+/** «Что-то пошло не так»: сообщение владельцу визитки. Видит его только владелец, в кабинете. */
 export async function sendFeedback(slug, { message, contact, rating }) {
   const row = {
     page_slug: slug,
@@ -46,7 +45,7 @@ export async function sendFeedback(slug, { message, contact, rating }) {
   if (!isConfigured()) {
     const list = readList(DEMO_FEEDBACK);
     list.unshift({ id: `d${Date.now()}`, ...row, is_read: false, created_at: new Date().toISOString() });
-    localStorage.setItem(DEMO_FEEDBACK, JSON.stringify(list.slice(0, 200)));
+    writeList(DEMO_FEEDBACK, list.slice(0, 300));
     return;
   }
   let res;
@@ -68,7 +67,7 @@ export function sendRating(slug, stars) {
   if (!isConfigured()) {
     const list = readList(DEMO_RATINGS);
     list.unshift({ page_slug: slug, stars, created_at: new Date().toISOString() });
-    localStorage.setItem(DEMO_RATINGS, JSON.stringify(list.slice(0, 500)));
+    writeList(DEMO_RATINGS, list.slice(0, 1000));
     return;
   }
   fetch(`${apiBase()}/ratings`, {
@@ -82,6 +81,23 @@ function readList(key) {
     const v = JSON.parse(localStorage.getItem(key) || '[]');
     return Array.isArray(v) ? v : [];
   } catch { return []; }
+}
+function writeList(key, list) { localStorage.setItem(key, JSON.stringify(list)); }
+
+/** Визитки демо-режима (с переносом из старого формата, где визитка была одна). */
+function demoPages() {
+  let pages = readList(DEMO_PAGES);
+  if (!pages.length) {
+    try {
+      const old = JSON.parse(localStorage.getItem(DEMO_OLD) || 'null');
+      if (old && old.slug) {
+        pages = [{ id: 'demo-1', owner: 'demo', slug: old.slug, data: old.data, updated_at: new Date().toISOString() }];
+        writeList(DEMO_PAGES, pages);
+        localStorage.removeItem(DEMO_OLD);
+      }
+    } catch { /* пусто */ }
+  }
+  return pages;
 }
 
 export function summarize(rows) {
@@ -103,17 +119,24 @@ function loadScript(src) {
   });
 }
 
-function readDemo() {
-  try { return JSON.parse(localStorage.getItem(DEMO_KEY) || 'null'); } catch { return null; }
-}
-
 /** Хранилище для кабинета. */
 export async function createStore() {
   return isConfigured() ? supabaseStore() : demoStore();
 }
 
+/*
+ * Общий вид хранилища:
+ *   me()                 → { id, email, admin }
+ *   listPages()          → [{ id, slug, name, updated_at, owner_email, unread }]
+ *   loadPage(id)         → { id, slug, data, owner }
+ *   savePage(page)       → { id } | { slugTaken: true }      page: { id?, slug, data, owner? }
+ *   deletePage(id), assignPage(id, email) → 'ok' | 'no_user' | 'unassigned'
+ *   listFeedback(slug), markRead(id, read), deleteFeedback(id), ratingStats(slug)
+ */
+
 function demoStore() {
   const user = { id: 'demo', email: 'демо-режим' };
+  const unreadOf = (slug) => readList(DEMO_FEEDBACK).filter((f) => f.page_slug === slug && !f.is_read).length;
   return {
     demo: true,
     async session() { return { user }; },
@@ -123,25 +146,62 @@ function demoStore() {
     async resetPassword() { return {}; },
     async updatePassword() { return {}; },
     async signOut() {},
-    async loadMine() { return readDemo(); },
-    async saveMine(slug, data) {
-      localStorage.setItem(DEMO_KEY, JSON.stringify({ slug, data }));
-      return {};
+    async me() { return { id: user.id, email: user.email, admin: true }; },
+    async listPages() {
+      return demoPages()
+        .slice()
+        .sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at)))
+        .map((p) => ({ id: p.id, slug: p.slug, name: p.data?.name || '', updated_at: p.updated_at, owner_email: p.owner_email || '', unread: unreadOf(p.slug) }));
     },
-    async listFeedback() {
-      const mine = readDemo();
-      return readList(DEMO_FEEDBACK).filter((f) => !mine || f.page_slug === mine.slug);
+    async loadPage(id) {
+      const p = demoPages().find((x) => x.id === id);
+      return p ? { id: p.id, slug: p.slug, data: p.data, owner: p.owner || null, owner_email: p.owner_email || '' } : null;
+    },
+    async savePage(page) {
+      const pages = demoPages();
+      if (pages.some((p) => p.slug === page.slug && p.id !== page.id)) return { slugTaken: true };
+      const now = new Date().toISOString();
+      const i = pages.findIndex((p) => p.id === page.id);
+      if (i >= 0) {
+        const oldSlug = pages[i].slug;
+        pages[i] = { ...pages[i], slug: page.slug, data: page.data, updated_at: now };
+        if (oldSlug !== page.slug) {
+          writeList(DEMO_FEEDBACK, readList(DEMO_FEEDBACK).map((f) => (f.page_slug === oldSlug ? { ...f, page_slug: page.slug } : f)));
+          writeList(DEMO_RATINGS, readList(DEMO_RATINGS).map((r) => (r.page_slug === oldSlug ? { ...r, page_slug: page.slug } : r)));
+        }
+        writeList(DEMO_PAGES, pages);
+        return { id: page.id };
+      }
+      const id = `demo-${Date.now().toString(36)}`;
+      pages.push({ id, owner: page.owner === undefined ? 'demo' : page.owner, slug: page.slug, data: page.data, updated_at: now });
+      writeList(DEMO_PAGES, pages);
+      return { id };
+    },
+    async deletePage(id) {
+      const pages = demoPages();
+      const p = pages.find((x) => x.id === id);
+      writeList(DEMO_PAGES, pages.filter((x) => x.id !== id));
+      if (p) {
+        writeList(DEMO_FEEDBACK, readList(DEMO_FEEDBACK).filter((f) => f.page_slug !== p.slug));
+        writeList(DEMO_RATINGS, readList(DEMO_RATINGS).filter((r) => r.page_slug !== p.slug));
+      }
+    },
+    async assignPage(id, email) {
+      const pages = demoPages().map((p) => (p.id === id ? { ...p, owner_email: String(email || '').trim() } : p));
+      writeList(DEMO_PAGES, pages);
+      return String(email || '').trim() ? 'ok' : 'unassigned';
+    },
+    async listFeedback(slug) {
+      return readList(DEMO_FEEDBACK).filter((f) => f.page_slug === slug);
     },
     async markRead(id, read = true) {
-      const list = readList(DEMO_FEEDBACK).map((f) => (f.id === id ? { ...f, is_read: read } : f));
-      localStorage.setItem(DEMO_FEEDBACK, JSON.stringify(list));
+      writeList(DEMO_FEEDBACK, readList(DEMO_FEEDBACK).map((f) => (f.id === id ? { ...f, is_read: read } : f)));
     },
     async deleteFeedback(id) {
-      localStorage.setItem(DEMO_FEEDBACK, JSON.stringify(readList(DEMO_FEEDBACK).filter((f) => f.id !== id)));
+      writeList(DEMO_FEEDBACK, readList(DEMO_FEEDBACK).filter((f) => f.id !== id));
     },
-    async ratingStats() {
-      const mine = readDemo();
-      return summarize(readList(DEMO_RATINGS).filter((r) => !mine || r.page_slug === mine.slug));
+    async ratingStats(slug) {
+      return summarize(readList(DEMO_RATINGS).filter((r) => r.page_slug === slug));
     },
     async uploadAvatar(blob) {
       return await new Promise((resolve, reject) => {
@@ -159,6 +219,12 @@ async function supabaseStore() {
   const { createClient } = window.supabase;
   const sb = createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
   const fail = (error) => { if (error) throw new Error(ruError(error)); };
+  const uid = async () => {
+    const { data } = await sb.auth.getSession();
+    if (!data.session) throw new Error('Войдите в кабинет заново.');
+    return data.session.user;
+  };
+  let adminCache = null;
 
   return {
     demo: false,
@@ -167,7 +233,7 @@ async function supabaseStore() {
       fail(error);
       return data.session;
     },
-    onAuth(cb) { sb.auth.onAuthStateChange((event, session) => cb(event, session)); },
+    onAuth(cb) { sb.auth.onAuthStateChange((event, session) => { adminCache = null; cb(event, session); }); },
     async signIn(email, password) {
       const { data, error } = await sb.auth.signInWithPassword({ email, password });
       fail(error);
@@ -188,27 +254,67 @@ async function supabaseStore() {
       const { error } = await sb.auth.updateUser({ password });
       fail(error);
     },
-    async signOut() { await sb.auth.signOut(); },
-    async loadMine() {
-      const { data: s } = await sb.auth.getSession();
-      if (!s.session) return null;
-      const { data, error } = await sb.from('profiles').select('slug,data').eq('id', s.session.user.id).maybeSingle();
+    async signOut() { adminCache = null; await sb.auth.signOut(); },
+
+    async me() {
+      const user = await uid();
+      if (adminCache === null) {
+        const { data, error } = await sb.rpc('is_admin');
+        adminCache = !error && data === true;
+      }
+      return { id: user.id, email: user.email, admin: adminCache };
+    },
+    async listPages() {
+      const me = await this.me();
+      if (me.admin) {
+        const { data, error } = await sb.rpc('admin_pages');
+        fail(error);
+        return (data || []).map((p) => ({ ...p, name: p.name || '', owner_email: p.owner_email || '', unread: Number(p.unread) || 0 }));
+      }
+      const { data, error } = await sb.from('profiles').select('id,slug,data,updated_at').eq('owner', me.id).order('updated_at', { ascending: false });
+      fail(error);
+      const unread = {};
+      const { data: fb } = await sb.from('feedback').select('page_slug').eq('is_read', false).limit(1000);
+      for (const f of fb || []) unread[f.page_slug] = (unread[f.page_slug] || 0) + 1;
+      return (data || []).map((p) => ({ id: p.id, slug: p.slug, name: p.data?.name || '', updated_at: p.updated_at, owner_email: me.email, unread: unread[p.slug] || 0 }));
+    },
+    async loadPage(id) {
+      const { data, error } = await sb.from('profiles').select('id,slug,data,owner').eq('id', id).maybeSingle();
       fail(error);
       return data;
     },
-    async saveMine(slug, payload) {
-      const { data: s } = await sb.auth.getSession();
-      if (!s.session) throw new Error('Войдите в кабинет заново.');
-      const { error } = await sb.from('profiles').upsert({
-        id: s.session.user.id, slug, data: payload, updated_at: new Date().toISOString(),
-      });
+    async savePage(page) {
+      const user = await uid();
+      const now = new Date().toISOString();
+      if (page.id) {
+        const { data, error } = await sb.from('profiles')
+          .update({ slug: page.slug, data: page.data, updated_at: now })
+          .eq('id', page.id).select('id');
+        if (error && error.code === '23505') return { slugTaken: true };
+        fail(error);
+        if (!data || !data.length) throw new Error('Нет прав менять эту визитку. Войдите под аккаунтом её владельца.');
+        return { id: page.id };
+      }
+      const { data, error } = await sb.from('profiles')
+        .insert({ slug: page.slug, data: page.data, owner: page.owner === undefined ? user.id : page.owner, updated_at: now })
+        .select('id').single();
       if (error && error.code === '23505') return { slugTaken: true };
       fail(error);
-      return {};
+      return { id: data.id };
     },
-    async listFeedback() {
+    async deletePage(id) {
+      const { error } = await sb.from('profiles').delete().eq('id', id);
+      fail(error);
+    },
+    async assignPage(id, email) {
+      const { data, error } = await sb.rpc('admin_assign_page', { page_id: id, client_email: email || '' });
+      fail(error);
+      return data;
+    },
+    async listFeedback(slug) {
       const { data, error } = await sb.from('feedback')
         .select('id,message,contact,rating,is_read,created_at')
+        .eq('page_slug', slug)
         .order('created_at', { ascending: false })
         .limit(200);
       fail(error);
@@ -222,14 +328,14 @@ async function supabaseStore() {
       const { error } = await sb.from('feedback').delete().eq('id', id);
       fail(error);
     },
-    async ratingStats() {
-      const { data, error } = await sb.from('ratings').select('stars').order('created_at', { ascending: false }).limit(5000);
+    async ratingStats(slug) {
+      const { data, error } = await sb.from('ratings').select('stars').eq('page_slug', slug).order('created_at', { ascending: false }).limit(5000);
       fail(error);
       return summarize(data || []);
     },
     async uploadAvatar(blob) {
-      const { data: s } = await sb.auth.getSession();
-      const path = `${s.session.user.id}/avatar-${Date.now()}.jpg`;
+      const user = await uid();
+      const path = `${user.id}/avatar-${Date.now()}.jpg`;
       const { error } = await sb.storage.from('avatars').upload(path, blob, { contentType: 'image/jpeg', upsert: false });
       fail(error);
       return sb.storage.from('avatars').getPublicUrl(path).data.publicUrl;
@@ -243,8 +349,12 @@ function ruError(error) {
   if (/Email not confirmed/i.test(m)) return 'Подтвердите email: откройте ссылку из письма.';
   if (/User already registered/i.test(m)) return 'Этот email уже зарегистрирован. Войдите.';
   if (/Password should be at least/i.test(m)) return 'Пароль должен быть не короче 6 символов.';
+  if (/email_address_not_authorized|not authorized/i.test(m)) return 'Письмо на этот email отправить нельзя. В Supabase выключите Confirm email (Authentication → Sign In / Providers → Email).';
   if (/rate limit/i.test(m)) return 'Слишком много попыток. Подождите минуту.';
+  if (/not_admin/i.test(m)) return 'Это может только администратор.';
   if (/Failed to fetch|NetworkError/i.test(m)) return 'Нет связи с сервером. Проверьте интернет.';
-  if (/relation .*(feedback|ratings).* does not exist|Could not find the table/i.test(m)) return 'В базе нет таблиц для отзывов: запустите заново supabase/schema.sql (шаг 1 в README).';
+  if (/relation .*(feedback|ratings|admins).* does not exist|Could not find the (table|function)|column .*owner.* does not exist/i.test(m)) {
+    return 'База устарела: запустите заново supabase/schema.sql в Supabase (SQL Editor → Run).';
+  }
   return m;
 }

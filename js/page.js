@@ -1,4 +1,4 @@
-import { CONFIG, isConfigured } from './config.js';
+import { CONFIG } from './config.js';
 import { render, normalizeProfile, phoneDigits, openExternal } from './profile.js';
 import { fetchPublicProfile, sendFeedback, sendRating } from './store.js';
 
@@ -9,7 +9,7 @@ const slug = (params.get('u') || params.get('id') || CONFIG.DEFAULT_SLUG || '').
 const opts = {
   sellerPhone: CONFIG.SELLER_PHONE,
   sellerBrand: CONFIG.SELLER_BRAND,
-  cabinetUrl: isConfigured() ? 'cabinet.html' : '',
+  cabinetUrl: 'cabinet.html',
   pageUrl: location.href,
 };
 
@@ -61,7 +61,9 @@ async function main() {
     document.title = 'Страница не найдена — NFC-визитка';
     return;
   }
-  render(profile, root, { ...opts, ...feedbackOptions(profile, pageSlug) });
+  // Главная (без ?u=) — страница продавца: на ней заметнее вход в кабинет.
+  const home = !params.get('u') && !params.get('id');
+  render(profile, root, { ...opts, home, ...feedbackOptions(profile, pageSlug) });
   if (profile.name) document.title = `${profile.name} — NFC-визитка`;
   const desc = document.querySelector('meta[name="description"]');
   if (desc && profile.subtitle) desc.setAttribute('content', `${profile.name}: ${profile.subtitle}`);

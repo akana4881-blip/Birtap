@@ -1,11 +1,27 @@
 -- База для сайта NFC-визиток BIRTAP.
 -- Supabase → SQL Editor → New query → вставьте весь файл → Run.
 -- Файл можно запускать повторно: он ничего не удалит из данных.
--- Обновили сайт (появились отзывы и «Что-то пошло не так»)? Запустите файл ещё раз целиком.
+-- Обновили сайт? Запустите файл ещё раз целиком — он добавит новое и сохранит всё, что было.
 
--- 1. Таблица страниц: одна страница на один аккаунт.
+-- 0. Администраторы (это вы, продавец визиток): видят и меняют все визитки.
+--    Как назначить себя — в README, шаг «Сделайте себя администратором».
+create table if not exists public.admins (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  created_at timestamptz not null default now()
+);
+alter table public.admins enable row level security;
+-- Политик нет: через сайт таблицу не прочитать и не изменить, только здесь, в SQL Editor.
+
+create or replace function public.is_admin() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.admins a where a.user_id = auth.uid());
+$$;
+
+-- 1. Визитки. У каждой свой адрес (slug) и владелец — аккаунт клиента.
+--    Визитка без владельца — её ведёте вы сами, клиент пока не подключён.
 create table if not exists public.profiles (
-  id uuid primary key references auth.users (id) on delete cascade,
+  id uuid primary key default gen_random_uuid(),
+  owner uuid references auth.users (id) on delete set null,
   slug text not null unique,
   data jsonb not null default '{}'::jsonb,
   updated_at timestamptz not null default now(),
@@ -13,28 +29,48 @@ create table if not exists public.profiles (
   constraint profiles_data_size check (pg_column_size(data) < 32000)
 );
 
+-- Обновление с первой версии, где визитка была привязана к аккаунту через id.
+alter table public.profiles add column if not exists owner uuid references auth.users (id) on delete set null;
+do $$
+begin
+  if exists (select 1 from pg_constraint where conname = 'profiles_id_fkey' and conrelid = 'public.profiles'::regclass) then
+    update public.profiles set owner = id where owner is null;
+    alter table public.profiles drop constraint profiles_id_fkey;
+  end if;
+end;
+$$;
+alter table public.profiles alter column id set default gen_random_uuid();
+create index if not exists profiles_owner_idx on public.profiles (owner);
+
 alter table public.profiles enable row level security;
 
--- Страницы видят все: их открывают по NFC-карте без входа.
+-- Визитки видят все: их открывают по NFC-карте без входа.
 drop policy if exists "profiles_public_read" on public.profiles;
 create policy "profiles_public_read" on public.profiles
   for select using (true);
 
--- Менять страницу может только её владелец.
+-- Менять визитку может её владелец или администратор.
 drop policy if exists "profiles_owner_insert" on public.profiles;
 create policy "profiles_owner_insert" on public.profiles
-  for insert to authenticated with check (auth.uid() = id);
+  for insert to authenticated with check (owner = auth.uid() or public.is_admin());
 
 drop policy if exists "profiles_owner_update" on public.profiles;
 create policy "profiles_owner_update" on public.profiles
-  for update to authenticated using (auth.uid() = id) with check (auth.uid() = id);
+  for update to authenticated
+  using (owner = auth.uid() or public.is_admin())
+  with check (owner = auth.uid() or public.is_admin());
 
 drop policy if exists "profiles_owner_delete" on public.profiles;
 create policy "profiles_owner_delete" on public.profiles
-  for delete to authenticated using (auth.uid() = id);
+  for delete to authenticated using (owner = auth.uid() or public.is_admin());
+
+-- Права для API. Посетителям без входа видны только адрес и содержимое визитки.
+revoke select on public.profiles from anon;
+grant select (slug, data, updated_at) on public.profiles to anon;
+grant select, insert, update, delete on public.profiles to authenticated;
 
 -- 2. Хранилище фото и логотипов: публичная папка avatars,
---    каждый клиент пишет только в свою подпапку (по id аккаунта).
+--    каждый пишет только в свою подпапку (по id аккаунта).
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('avatars', 'avatars', true, 2097152, array['image/jpeg', 'image/png', 'image/webp'])
 on conflict (id) do update
@@ -55,12 +91,8 @@ create policy "avatars_owner_delete" on storage.objects
   for delete to authenticated
   using (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text);
 
--- 3. Права для API (в новых проектах Supabase их нужно выдавать явно).
-grant select on public.profiles to anon, authenticated;
-grant insert, update, delete on public.profiles to authenticated;
-
--- 4. «Что-то пошло не так»: сообщения посетителей владельцу страницы.
---    Написать может любой посетитель страницы, прочитать — только владелец, в кабинете.
+-- 3. «Что-то пошло не так»: сообщения посетителей владельцу визитки.
+--    Написать может любой посетитель, прочитать — владелец визитки и администратор.
 create table if not exists public.feedback (
   id uuid primary key default gen_random_uuid(),
   page_slug text not null references public.profiles (slug) on update cascade on delete cascade,
@@ -75,7 +107,7 @@ create table if not exists public.feedback (
 );
 create index if not exists feedback_page_slug_idx on public.feedback (page_slug, created_at desc);
 
--- 5. Оценки звёздами (для статистики в кабинете).
+-- 4. Оценки звёздами (для статистики в кабинете).
 create table if not exists public.ratings (
   id uuid primary key default gen_random_uuid(),
   page_slug text not null references public.profiles (slug) on update cascade on delete cascade,
@@ -99,18 +131,18 @@ create policy "feedback_public_insert" on public.feedback
 drop policy if exists "feedback_owner_select" on public.feedback;
 create policy "feedback_owner_select" on public.feedback
   for select to authenticated
-  using (exists (select 1 from public.profiles p where p.slug = page_slug and p.id = auth.uid()));
+  using (public.is_admin() or exists (select 1 from public.profiles p where p.slug = page_slug and p.owner = auth.uid()));
 
 drop policy if exists "feedback_owner_update" on public.feedback;
 create policy "feedback_owner_update" on public.feedback
   for update to authenticated
-  using (exists (select 1 from public.profiles p where p.slug = page_slug and p.id = auth.uid()))
-  with check (exists (select 1 from public.profiles p where p.slug = page_slug and p.id = auth.uid()));
+  using (public.is_admin() or exists (select 1 from public.profiles p where p.slug = page_slug and p.owner = auth.uid()))
+  with check (public.is_admin() or exists (select 1 from public.profiles p where p.slug = page_slug and p.owner = auth.uid()));
 
 drop policy if exists "feedback_owner_delete" on public.feedback;
 create policy "feedback_owner_delete" on public.feedback
   for delete to authenticated
-  using (exists (select 1 from public.profiles p where p.slug = page_slug and p.id = auth.uid()));
+  using (public.is_admin() or exists (select 1 from public.profiles p where p.slug = page_slug and p.owner = auth.uid()));
 
 drop policy if exists "ratings_public_insert" on public.ratings;
 create policy "ratings_public_insert" on public.ratings
@@ -119,14 +151,14 @@ create policy "ratings_public_insert" on public.ratings
 drop policy if exists "ratings_owner_select" on public.ratings;
 create policy "ratings_owner_select" on public.ratings
   for select to authenticated
-  using (exists (select 1 from public.profiles p where p.slug = page_slug and p.id = auth.uid()));
+  using (public.is_admin() or exists (select 1 from public.profiles p where p.slug = page_slug and p.owner = auth.uid()));
 
 drop policy if exists "ratings_owner_delete" on public.ratings;
 create policy "ratings_owner_delete" on public.ratings
   for delete to authenticated
-  using (exists (select 1 from public.profiles p where p.slug = page_slug and p.id = auth.uid()));
+  using (public.is_admin() or exists (select 1 from public.profiles p where p.slug = page_slug and p.owner = auth.uid()));
 
--- Защита от спама: не больше 20 сообщений и 60 оценок в час на одну страницу.
+-- Защита от спама: не больше 20 сообщений и 60 оценок в час на одну визитку.
 create or replace function public.birtap_rate_limit() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare
@@ -154,3 +186,44 @@ create trigger feedback_rate_limit before insert on public.feedback
 drop trigger if exists ratings_rate_limit on public.ratings;
 create trigger ratings_rate_limit before insert on public.ratings
   for each row execute function public.birtap_rate_limit();
+
+-- 5. Для администратора: список всех визиток и выдача доступа клиенту.
+create or replace function public.admin_pages()
+returns table (id uuid, slug text, name text, updated_at timestamptz, owner_email text, unread bigint)
+language sql stable security definer set search_path = public as $$
+  select p.id, p.slug, p.data ->> 'name', p.updated_at, u.email::text,
+         (select count(*) from public.feedback f where f.page_slug = p.slug and not f.is_read)
+  from public.profiles p
+  left join auth.users u on u.id = p.owner
+  where public.is_admin()
+  order by p.updated_at desc;
+$$;
+
+-- Передать визитку клиенту по его email (пустой email — забрать доступ).
+create or replace function public.admin_assign_page(page_id uuid, client_email text)
+returns text
+language plpgsql security definer set search_path = public as $$
+declare
+  uid uuid;
+begin
+  if not public.is_admin() then
+    raise exception 'not_admin';
+  end if;
+  if client_email is null or btrim(client_email) = '' then
+    update public.profiles set owner = null where id = page_id;
+    return 'unassigned';
+  end if;
+  select u.id into uid from auth.users u where lower(u.email) = lower(btrim(client_email)) limit 1;
+  if uid is null then
+    return 'no_user';
+  end if;
+  update public.profiles set owner = uid where id = page_id;
+  return 'ok';
+end;
+$$;
+
+revoke all on function public.admin_pages() from public, anon;
+revoke all on function public.admin_assign_page(uuid, text) from public, anon;
+grant execute on function public.admin_pages() to authenticated;
+grant execute on function public.admin_assign_page(uuid, text) to authenticated;
+grant execute on function public.is_admin() to anon, authenticated;

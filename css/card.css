@@ -491,6 +491,10 @@ textarea.bt-input { min-height: 84px; }
 }
 .bt-foot a { color: var(--muted); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
 .bt-foot a:hover { color: var(--accent); }
+.bt-foot .bt-foot-cab { display: inline-flex; align-items: center; min-height: 34px; padding: 0 14px; border-radius: 99px; border: 1px solid var(--line); text-decoration: none; color: var(--text); font-weight: 600; }
+.bt-foot .bt-foot-cab:hover { border-color: var(--accent); color: var(--accent); }
+.bt-promo-login { margin: 16px 0 0; color: var(--muted); font-size: 14px; }
+.bt-promo-login a { color: var(--accent); font-weight: 700; text-underline-offset: 3px; }
 
 /* ---------- движение ---------- */
 

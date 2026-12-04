@@ -600,7 +600,7 @@ function placeBlock(prof) {
 
 /**
  * Рисует страницу-визитку в root. Возвращает функцию очистки.
- * opts: { animate, preview, sellerPhone, sellerBrand, cabinetUrl, notFound,
+ * opts: { animate, preview, home, sellerPhone, sellerBrand, cabinetUrl, notFound,
  *         onRate(stars), onFeedback({message, contact, rating}), feedbackVia: 'db' | 'whatsapp' }
  */
 export function render(raw, root, opts = {}) {
@@ -700,12 +700,15 @@ export function render(raw, root, opts = {}) {
         h('a', { class: 'bt-cta bt-cta--ghost', href: `tel:+${phone}` },
           markup(ICONS.phone, 'bt-cta-ico'), formatPhone(phone)),
       ),
+      opts.home && opts.cabinetUrl
+        ? h('p', { class: 'bt-promo-login' }, 'Уже есть визитка? ', h('a', { href: opts.cabinetUrl }, 'Войти в личный кабинет'))
+        : null,
     )));
   }
 
   wrap.append(h('footer', { class: 'bt-foot' },
     h('span', null, `NFC-визитка ${opts.sellerBrand || 'BIRTAP'}`),
-    opts.cabinetUrl ? h('a', { href: opts.cabinetUrl }, 'Изменить страницу') : null,
+    opts.cabinetUrl ? h('a', { class: 'bt-foot-cab', href: opts.cabinetUrl }, opts.home ? 'Личный кабинет' : 'Изменить страницу') : null,
   ));
 
   return () => {};

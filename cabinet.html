@@ -28,7 +28,7 @@
   </header>
 
   <p class="cb-demo" id="demo-note" hidden>
-    Демо-режим: страница сохраняется только в этом браузере. Чтобы клиенты могли входить с любого телефона, подключите Supabase — инструкция в README.
+    Демо-режим: визитки сохраняются только в этом браузере. Чтобы вы и клиенты входили с любого телефона, подключите базу Supabase — инструкция в README.
   </p>
 
   <!-- Вход и регистрация -->
@@ -72,9 +72,31 @@
     </div>
   </section>
 
+  <!-- Список визиток: для администратора (все клиенты) или если у клиента их несколько -->
+  <section class="cb-pages" id="pages" hidden>
+    <div class="cb-pages-head">
+      <div>
+        <h1 class="cb-pages-title" id="pages-title">Мои визитки</h1>
+        <p class="cb-hint" id="pages-lead">У каждого клиента своя визитка и своя ссылка для NFC-карты.</p>
+      </div>
+      <button class="cb-btn cb-btn--gold" type="button" id="page-new">+ Новая визитка</button>
+    </div>
+    <div class="cb-pages-tools">
+      <input class="cb-search" type="search" id="pages-search" placeholder="Поиск: имя, адрес ссылки или email клиента" aria-label="Поиск визиток" autocomplete="off">
+      <span class="cb-pages-count" id="pages-count"></span>
+    </div>
+    <p class="cb-msg" id="pages-msg" role="status"></p>
+    <ul class="cb-pages-list" id="pages-list"></ul>
+  </section>
+
   <!-- Редактор -->
   <div class="cb-app" id="editor" hidden>
     <main class="cb-editor">
+
+      <button class="cb-back" type="button" id="back-to-pages" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg>
+        Все визитки
+      </button>
 
       <div class="cb-linkbar">
         <div class="cb-linkbar-text">
@@ -97,7 +119,7 @@
         <a href="#s-nfc">NFC</a>
       </nav>
 
-      <section class="cb-panel" aria-labelledby="h-address">
+      <section class="cb-panel" id="s-address" aria-labelledby="h-address">
         <h2 id="h-address">Адрес страницы</h2>
         <label class="cb-field">
           <span>Короткое имя в ссылке</span>
@@ -107,6 +129,30 @@
           </div>
         </label>
         <p class="cb-hint" id="slug-hint">Латинские буквы, цифры и дефис, от 3 до 32 символов. Эта ссылка записывается на NFC-карту.</p>
+      </section>
+
+      <section class="cb-panel cb-panel--admin" id="s-access" aria-labelledby="h-access" hidden>
+        <div class="cb-panel-head">
+          <h2 id="h-access">Доступ клиента</h2>
+          <span class="cb-tag">Видите только вы</span>
+        </div>
+        <p class="cb-hint" id="access-state"></p>
+        <form class="cb-access" id="access-form" novalidate>
+          <input type="email" id="access-email" placeholder="email клиента" aria-label="Email клиента" autocomplete="off" inputmode="email">
+          <button class="cb-btn cb-btn--gold" type="submit" id="access-give">Дать доступ</button>
+          <button class="cb-btn cb-btn--quiet" type="button" id="access-take" hidden>Забрать доступ</button>
+        </form>
+        <p class="cb-msg" id="access-msg" role="status"></p>
+        <details class="cb-howto">
+          <summary>Как дать клиенту доступ</summary>
+          <ol>
+            <li>Клиент регистрируется в кабинете со своим email и паролем. Или вы создаёте ему аккаунт в Supabase: <b>Authentication → Users → Add user</b> (отметьте <b>Auto Confirm User</b>).</li>
+            <li>Впишите его email сюда и нажмите «Дать доступ».</li>
+            <li>Теперь клиент входит в кабинет и сам меняет эту визитку. Вы её тоже видите и можете править.</li>
+          </ol>
+          <p>Можно никому не давать доступ и вести визитку самим.</p>
+        </details>
+        <button class="cb-btn cb-btn--quiet is-danger cb-delete" type="button" id="page-delete">Удалить визитку</button>
       </section>
 
       <section class="cb-panel" id="s-profile" aria-labelledby="h-profile">

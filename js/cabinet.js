@@ -32,6 +32,12 @@ const BLANK = () => normalizeProfile({
 });
 
 let store;
+let me = null;          // { id, email, admin }
+let pages = [];         // визитки для экрана «Мои визитки»
+let pageId = null;      // открытая визитка; null — новая, ещё не сохранена
+let pageOwner;          // владелец новой визитки: undefined — я, null — без клиента (ведёт администратор)
+let pageOwnerEmail = '';
+let entered = false;    // кабинет уже открыт после входа (вход сообщают и форма, и Supabase)
 let slug = '';
 let savedSlug = '';
 let profile = BLANK();
@@ -72,7 +78,7 @@ async function init() {
 
   store.onAuth((event, session) => {
     if (event === 'PASSWORD_RECOVERY') showRecovery();
-    else if (event === 'SIGNED_IN' && session && $('#editor').hidden && $('#recovery').hidden) openEditor(session);
+    else if (event === 'SIGNED_IN' && session && !entered && $('#recovery').hidden) enter(session);
     else if (event === 'SIGNED_OUT') showAuth();
   });
 
@@ -81,7 +87,7 @@ async function init() {
 
   try {
     const session = await store.session();
-    if (session) await openEditor(session);
+    if (session) await enter(session);
     else showAuth();
   } catch (e) {
     showAuth();
@@ -90,7 +96,8 @@ async function init() {
 }
 
 function show(id) {
-  for (const s of ['#auth', '#recovery', '#editor']) $(s).hidden = s !== id;
+  for (const s of ['#auth', '#recovery', '#pages', '#editor']) $(s).hidden = s !== id;
+  document.body.classList.toggle('on-pages', id === '#pages');
 }
 
 function setMsg(sel, text, kind) {
@@ -103,6 +110,7 @@ function setMsg(sel, text, kind) {
 /* ---------- вход ---------- */
 
 function showAuth() {
+  entered = false;
   show('#auth');
   $('#account').hidden = true;
 }
@@ -140,13 +148,13 @@ function bindAuth() {
     try {
       if (authMode === 'signin') {
         const session = await store.signIn(email, password);
-        await openEditor(session);
+        await enter(session);
       } else {
         const res = await store.signUp(email, password);
         if (res.needsConfirm) {
           setMsg('#auth-msg', `Мы отправили письмо на ${email}. Откройте ссылку из письма — кабинет откроется сам.`, 'ok');
         } else {
-          await openEditor(await store.session());
+          await enter(await store.session());
         }
       }
     } catch (err) {
@@ -174,7 +182,8 @@ function bindAuth() {
     try {
       await store.updatePassword(password);
       setMsg('#recovery-msg', 'Пароль сохранён.', 'ok');
-      await openEditor(await store.session());
+      entered = false;
+      await enter(await store.session());
     } catch (err) {
       setMsg('#recovery-msg', err.message, 'error');
     }
@@ -183,6 +192,8 @@ function bindAuth() {
   $('#signout').addEventListener('click', async () => {
     if (dirty && !confirm('Есть несохранённые изменения. Всё равно выйти?')) return;
     dirty = false;
+    me = null;
+    pages = [];
     await store.signOut();
     showAuth();
   });
@@ -190,33 +201,187 @@ function bindAuth() {
 
 /* ---------- редактор ---------- */
 
-async function openEditor(session) {
-  show('#editor');
+async function enter(session) {
+  if (entered) return;
+  entered = true;
   $('#account').hidden = false;
-  $('#account-email').textContent = session?.user?.email || '';
   $('#signout').hidden = store.demo;
-  setStatus('Загружаем вашу страницу…');
   try {
-    const mine = await store.loadMine();
-    if (mine) {
-      slug = savedSlug = mine.slug;
-      profile = normalizeProfile(mine.data);
-      setStatus('Все изменения сохранены.', 'ok');
-    } else {
-      const fromEmail = (session?.user?.email || '').split('@')[0].toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '');
-      slug = SLUG_RE.test(fromEmail) ? fromEmail : '';
-      savedSlug = '';
-      profile = BLANK();
-      setStatus('Заполните страницу и нажмите «Сохранить».');
-    }
+    me = await store.me();
+    pages = await store.listPages();
   } catch (e) {
-    setStatus(e.message, 'error');
+    show('#pages');
+    setMsg('#pages-msg', e.message, 'error');
+    return;
   }
+  $('#account-email').textContent = (session?.user?.email || me.email || '') + (me.admin && !store.demo ? ' · администратор' : '');
+  if (pages.length === 0) return openNew();
+  if (me.admin || pages.length > 1) return showPages();
+  return openPage(pages[0].id);
+}
+
+/* ---------- экран «Мои визитки» ---------- */
+
+const fmtDay = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short' });
+
+async function showPages(reload) {
+  show('#pages');
+  window.scrollTo(0, 0);
+  $('#pages-title').textContent = me?.admin ? 'Мои клиенты' : 'Мои визитки';
+  $('#pages-lead').textContent = me?.admin
+    ? 'Все визитки ваших клиентов. У каждой своя ссылка для NFC-карты. Нажмите на визитку, чтобы изменить её, выдать доступ клиенту или скачать QR-код.'
+    : 'Выберите визитку, которую хотите изменить.';
+  $('#page-new').hidden = !me?.admin;
+  setMsg('#pages-msg', '');
+  if (reload) {
+    try { pages = await store.listPages(); } catch (e) { setMsg('#pages-msg', e.message, 'error'); }
+  }
+  renderPages();
+}
+
+function renderPages() {
+  const q = $('#pages-search').value.trim().toLowerCase();
+  const list = $('#pages-list');
+  const shown = pages.filter((p) => !q || [p.name, p.slug, p.owner_email].some((v) => String(v || '').toLowerCase().includes(q)));
+  $('#pages-count').textContent = pages.length ? (q ? `${shown.length} из ${pages.length}` : `${pages.length} ${plural(pages.length, 'визитка', 'визитки', 'визиток')}`) : '';
+  $('#pages-search').hidden = pages.length < 4;
+  if (!pages.length) {
+    list.replaceChildren(el('li', 'cb-inbox-empty', 'Пока нет ни одной визитки. Нажмите «+ Новая визитка».'));
+    return;
+  }
+  if (!shown.length) {
+    list.replaceChildren(el('li', 'cb-inbox-empty', 'Ничего не нашлось.'));
+    return;
+  }
+  list.replaceChildren(...shown.map(pageItem));
+}
+
+function pageItem(p) {
+  const li = el('li', 'cb-page');
+  const open = el('button', 'cb-page-main');
+  open.type = 'button';
+  const initial = el('span', 'cb-page-mark', (p.name || p.slug || '?').trim().charAt(0).toUpperCase());
+  initial.setAttribute('aria-hidden', 'true');
+  const text = el('span', 'cb-page-text');
+  text.append(el('b', null, p.name || 'Без названия'), el('small', null, `?u=${p.slug}`));
+  open.append(initial, text);
+  if (me?.admin) {
+    const own = p.owner_email && p.owner_email !== me.email;
+    open.append(el('span', 'cb-page-owner' + (own ? '' : ' is-none'), own ? p.owner_email : 'ведёте вы'));
+  }
+  if (p.unread) {
+    const b = el('b', 'cb-badge', String(p.unread));
+    b.title = `${p.unread} ${plural(p.unread, 'новое сообщение', 'новых сообщения', 'новых сообщений')}`;
+    open.append(b);
+  }
+  if (p.updated_at) open.append(el('span', 'cb-page-date', fmtDay.format(new Date(p.updated_at))));
+  open.addEventListener('click', () => openPage(p.id));
+
+  const actions = el('div', 'cb-page-actions');
+  const copy = el('button', 'cb-btn cb-btn--quiet', 'Ссылка');
+  copy.type = 'button';
+  copy.title = 'Скопировать ссылку для NFC-карты';
+  copy.addEventListener('click', async () => {
+    await copyText(pageUrl(p.slug));
+    copy.textContent = 'Скопировано';
+    setTimeout(() => { copy.textContent = 'Ссылка'; }, 1500);
+  });
+  const view = el('a', 'cb-btn cb-btn--quiet', 'Открыть');
+  view.href = pageUrl(p.slug);
+  view.target = '_blank';
+  view.rel = 'noopener';
+  actions.append(copy, view);
+  li.append(open, actions);
+  return li;
+}
+
+/* ---------- открыть визитку ---------- */
+
+function editorReady() {
   dirty = false;
   fillForm();
   preview(true);
   loadInbox();
   loadStats();
+  syncAccess();
+  $('#back-to-pages').hidden = !(me?.admin || pages.length > 1);
+  window.scrollTo(0, 0);
+}
+
+async function openPage(id) {
+  show('#editor');
+  setStatus('Загружаем визитку…');
+  let p;
+  try {
+    p = await store.loadPage(id);
+  } catch (e) {
+    setStatus(e.message, 'error');
+    return;
+  }
+  if (!p) { showPages(true); return; }
+  pageId = p.id;
+  pageOwner = p.owner;
+  pageOwnerEmail = p.owner_email || pages.find((x) => x.id === id)?.owner_email || '';
+  slug = savedSlug = p.slug;
+  profile = normalizeProfile(p.data);
+  editorReady();
+  setStatus('Все изменения сохранены.', 'ok');
+}
+
+function openNew() {
+  pageId = null;
+  savedSlug = '';
+  pageOwnerEmail = '';
+  profile = BLANK();
+  if (me?.admin && !store.demo) {
+    pageOwner = null;
+    slug = '';
+  } else {
+    pageOwner = undefined;
+    const fromEmail = (me?.email || '').split('@')[0].toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '');
+    slug = !pages.length && SLUG_RE.test(fromEmail) ? fromEmail : '';
+  }
+  show('#editor');
+  editorReady();
+  setStatus(pages.length ? 'Новая визитка: придумайте адрес ссылки, заполните и нажмите «Сохранить».' : 'Заполните страницу и нажмите «Сохранить».');
+}
+
+/* ---------- доступ клиента (только администратор) ---------- */
+
+function syncAccess() {
+  const box = $('#s-access');
+  box.hidden = !me?.admin;
+  if (!me?.admin) return;
+  const saved = Boolean(pageId);
+  const client = pageOwnerEmail && pageOwnerEmail !== me.email ? pageOwnerEmail : '';
+  $('#access-form').hidden = !saved;
+  $('#page-delete').hidden = !saved;
+  $('#access-take').hidden = !client;
+  $('#access-give').textContent = client ? 'Передать другому' : 'Дать доступ';
+  $('#access-state').textContent = !saved
+    ? 'Сначала сохраните визитку — потом сможете дать к ней доступ клиенту.'
+    : client
+      ? `Доступ есть у клиента ${client}. Он входит в кабинет со своим email и паролем и сам меняет визитку.`
+      : 'Клиент пока не подключён — визитку ведёте вы. Чтобы клиент сам менял её, впишите его email.';
+  $('#access-email').value = '';
+}
+
+async function giveAccess(email) {
+  setMsg('#access-msg', email ? 'Проверяем аккаунт…' : 'Забираем доступ…');
+  try {
+    const r = await store.assignPage(pageId, email);
+    if (r === 'no_user') {
+      setMsg('#access-msg', `Аккаунта ${email} пока нет. Пусть клиент зарегистрируется в кабинете (или создайте ему аккаунт в Supabase: Authentication → Users → Add user), потом нажмите «Дать доступ» ещё раз.`, 'error');
+      return;
+    }
+    pageOwnerEmail = email;
+    const item = pages.find((x) => x.id === pageId);
+    if (item) item.owner_email = email;
+    syncAccess();
+    setMsg('#access-msg', email ? `Готово: ${email} может войти в кабинет и менять эту визитку.` : 'Доступ забран. Визитку теперь ведёте только вы.', 'ok');
+  } catch (e) {
+    setMsg('#access-msg', e.message, 'error');
+  }
 }
 
 function fillForm() {
@@ -579,7 +744,7 @@ async function loadInbox() {
   }
   let items;
   try {
-    items = await store.listFeedback();
+    items = await store.listFeedback(savedSlug);
   } catch (e) {
     list.replaceChildren(el('li', 'cb-inbox-empty is-error', e.message));
     return;
@@ -646,13 +811,15 @@ function setBadge(n) {
   const b = $('#inbox-badge');
   b.hidden = !n;
   b.textContent = n > 99 ? '99+' : String(n);
+  const item = pages.find((x) => x.id === pageId);
+  if (item) item.unread = n;
 }
 
 async function loadStats() {
   const box = $('#stats');
   if (!savedSlug) { box.hidden = true; return; }
   let s;
-  try { s = await store.ratingStats(); } catch { box.hidden = true; return; }
+  try { s = await store.ratingStats(savedSlug); } catch { box.hidden = true; return; }
   box.hidden = false;
   box.replaceChildren();
   if (!s.count) {
@@ -846,10 +1013,44 @@ function bindEditor() {
   }));
   $('#feedback-phone').addEventListener('input', (e) => { profile.feedback.phone = e.target.value; changed(); });
 
+  // Мои визитки
+  $('#pages-search').addEventListener('input', renderPages);
+  $('#page-new').addEventListener('click', openNew);
+  $('#back-to-pages').addEventListener('click', () => {
+    if (dirty && !confirm('Есть несохранённые изменения. Выйти без сохранения?')) return;
+    dirty = false;
+    showPages(true);
+  });
+
+  // Доступ клиента
+  $('#access-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const email = $('#access-email').value.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return setMsg('#access-msg', 'Впишите email клиента, например client@mail.kz.', 'error');
+    giveAccess(email);
+  });
+  $('#access-take').addEventListener('click', () => {
+    if (confirm(`Забрать доступ у ${pageOwnerEmail}? Клиент больше не сможет менять эту визитку. Сама визитка и ссылка останутся.`)) giveAccess('');
+  });
+  $('#page-delete').addEventListener('click', async () => {
+    const name = profile.name || savedSlug;
+    if (!confirm(`Удалить визитку «${name}»?\n\nСсылка ${pageUrl(savedSlug)} перестанет работать, сообщения и оценки удалятся. Отменить это нельзя.`)) return;
+    try {
+      await store.deletePage(pageId);
+      dirty = false;
+      pageId = null;
+      showPages(true);
+    } catch (e) {
+      setMsg('#access-msg', e.message, 'error');
+    }
+  });
+
   // Входящие
   $('#inbox-refresh').addEventListener('click', () => { loadInbox(); loadStats(); });
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && !$('#editor').hidden) { loadInbox(); loadStats(); }
+    if (document.visibilityState !== 'visible') return;
+    if (!$('#editor').hidden && savedSlug) { loadInbox(); loadStats(); }
+    else if (!$('#pages').hidden) showPages(true);
   });
 
   // Если ссылка 2GIS поменялась — обновить подсказки
@@ -937,17 +1138,22 @@ async function save() {
   setStatus('Сохраняем…');
   try {
     const data = normalizeProfile(profile);
-    const res = await store.saveMine(slug, data);
+    const res = await store.savePage({ id: pageId, slug, data, owner: pageId ? undefined : pageOwner });
     if (res.slugTaken) {
       setStatus(`Адрес «${slug}» уже занят. Придумайте другой.`, 'error');
       $('#slug').focus();
       return;
     }
     dirty = false;
-    const first = !savedSlug;
+    const first = !pageId;
+    pageId = res.id;
     savedSlug = slug;
     setStatus('Сохранено. Страница по ссылке уже обновилась.', 'ok');
-    if (first) { loadInbox(); loadStats(); }
+    if (first) { loadInbox(); loadStats(); syncAccess(); }
+    store.listPages().then((list) => {
+      pages = list;
+      $('#back-to-pages').hidden = !(me?.admin || pages.length > 1);
+    }).catch(() => {});
   } catch (e) {
     setStatus(e.message, 'error');
   } finally {
