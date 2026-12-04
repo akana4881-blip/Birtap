@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Личный кабинет — NFC-визитка BIRTAP</title>
+  <meta name="theme-color" content="#2A0910">
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,600&family=Manrope:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="css/card.css">
+  <link rel="stylesheet" href="css/cabinet.css">
+</head>
+<body class="cb">
+
+  <header class="cb-top">
+    <a class="cb-brand" href="./">
+      <span class="cb-brand-mark" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"><path d="M12 19.5a6 6 0 0 1 0 9"/><path d="M18.5 14a13.5 13.5 0 0 1 0 20"/><path d="M25 9a21 21 0 0 1 0 30"/><path d="M31.5 4.5a28 28 0 0 1 0 39"/></svg></span>
+      <span class="cb-brand-name">BIRTAP</span>
+      <span class="cb-brand-sub">Личный кабинет</span>
+    </a>
+    <div class="cb-account" id="account" hidden>
+      <span class="cb-email" id="account-email"></span>
+      <button class="cb-btn cb-btn--quiet" id="signout" type="button">Выйти</button>
+    </div>
+  </header>
+
+  <p class="cb-demo" id="demo-note" hidden>
+    Демо-режим: страница сохраняется только в этом браузере. Чтобы клиенты могли входить с любого телефона, подключите Supabase — инструкция в README.
+  </p>
+
+  <!-- Вход и регистрация -->
+  <section class="cb-auth" id="auth" hidden>
+    <div class="cb-auth-card">
+      <div class="cb-auth-arcs" aria-hidden="true"><svg viewBox="0 0 856 540" preserveAspectRatio="none"><path d="M-10 160 C 150 125 290 60 410 -10"/><path d="M470 560 C 600 455 735 395 870 372"/></svg></div>
+      <h1 class="cb-auth-title">Ваша NFC-визитка</h1>
+      <p class="cb-auth-lead">Меняйте ссылки, кнопки и оформление — карта сразу откроет обновлённую страницу.</p>
+      <div class="cb-tabs" role="tablist">
+        <button class="cb-tab is-active" type="button" role="tab" aria-selected="true" data-mode="signin">Вход</button>
+        <button class="cb-tab" type="button" role="tab" aria-selected="false" data-mode="signup">Регистрация</button>
+      </div>
+      <form class="cb-auth-form" id="auth-form" novalidate>
+        <label class="cb-field">
+          <span>Email</span>
+          <input type="email" name="email" autocomplete="email" inputmode="email" required>
+        </label>
+        <label class="cb-field">
+          <span>Пароль</span>
+          <input type="password" name="password" autocomplete="current-password" minlength="6" required>
+        </label>
+        <p class="cb-msg" id="auth-msg" role="status"></p>
+        <button class="cb-btn cb-btn--gold cb-btn--wide" type="submit" id="auth-submit">Войти</button>
+        <button class="cb-link-btn" type="button" id="forgot">Забыли пароль?</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- Новый пароль после письма -->
+  <section class="cb-auth" id="recovery" hidden>
+    <div class="cb-auth-card">
+      <h1 class="cb-auth-title">Новый пароль</h1>
+      <form class="cb-auth-form" id="recovery-form" novalidate>
+        <label class="cb-field">
+          <span>Придумайте пароль</span>
+          <input type="password" name="password" autocomplete="new-password" minlength="6" required>
+        </label>
+        <p class="cb-msg" id="recovery-msg" role="status"></p>
+        <button class="cb-btn cb-btn--gold cb-btn--wide" type="submit">Сохранить пароль</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- Редактор -->
+  <div class="cb-app" id="editor" hidden>
+    <main class="cb-editor">
+
+      <div class="cb-linkbar">
+        <div class="cb-linkbar-text">
+          <span class="cb-linkbar-label">Ссылка вашей визитки</span>
+          <a class="cb-linkbar-url" id="page-url" href="#" target="_blank" rel="noopener"></a>
+        </div>
+        <div class="cb-linkbar-actions">
+          <button class="cb-btn" type="button" id="copy-url">Копировать</button>
+          <a class="cb-btn cb-btn--quiet" id="open-url" href="#" target="_blank" rel="noopener">Открыть</a>
+        </div>
+      </div>
+
+      <section class="cb-panel" aria-labelledby="h-address">
+        <h2 id="h-address">Адрес страницы</h2>
+        <label class="cb-field">
+          <span>Короткое имя в ссылке</span>
+          <div class="cb-slug">
+            <span class="cb-slug-prefix" id="slug-prefix"></span>
+            <input id="slug" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="32" placeholder="aruzhan-beauty">
+          </div>
+        </label>
+        <p class="cb-hint" id="slug-hint">Латинские буквы, цифры и дефис, от 3 до 32 символов. Эта ссылка записывается на NFC-карту.</p>
+      </section>
+
+      <section class="cb-panel" aria-labelledby="h-profile">
+        <h2 id="h-profile">Профиль</h2>
+        <div class="cb-avatar-row">
+          <div class="cb-avatar" id="avatar-preview" aria-hidden="true"></div>
+          <div class="cb-avatar-actions">
+            <label class="cb-btn">
+              <input type="file" id="avatar-file" accept="image/*" hidden>
+              Загрузить фото или логотип
+            </label>
+            <button class="cb-btn cb-btn--quiet" type="button" id="avatar-remove">Убрать</button>
+            <p class="cb-hint" id="avatar-msg">Без фото на карте будет значок NFC.</p>
+          </div>
+        </div>
+        <label class="cb-field">
+          <span>Имя или название</span>
+          <input type="text" data-field="name" maxlength="60" placeholder="Аружан Беркут">
+        </label>
+        <label class="cb-field">
+          <span>Кто вы</span>
+          <input type="text" data-field="subtitle" maxlength="80" placeholder="Мастер маникюра, Алматы">
+        </label>
+        <label class="cb-field">
+          <span>Пара слов о себе <em class="cb-count" id="about-count"></em></span>
+          <textarea data-field="about" maxlength="240" rows="3" placeholder="Работаю с 10:00 до 20:00. Запись в WhatsApp."></textarea>
+        </label>
+      </section>
+
+      <section class="cb-panel" aria-labelledby="h-links">
+        <h2 id="h-links">Кнопки</h2>
+        <p class="cb-hint">Порядок здесь — порядок на странице. Пустые кнопки не показываются.</p>
+        <ol class="cb-links" id="links"></ol>
+        <div class="cb-add">
+          <select id="add-type" aria-label="Тип новой кнопки"></select>
+          <button class="cb-btn cb-btn--gold" type="button" id="add-link">Добавить кнопку</button>
+        </div>
+      </section>
+
+      <section class="cb-panel" aria-labelledby="h-style">
+        <h2 id="h-style">Оформление</h2>
+        <fieldset class="cb-themes" id="themes">
+          <legend>Тема</legend>
+        </fieldset>
+        <div class="cb-style-row">
+          <div class="cb-field">
+            <span>Цвет акцента</span>
+            <div class="cb-accent">
+              <input type="color" id="accent" aria-label="Цвет акцента">
+              <button class="cb-btn cb-btn--quiet" type="button" id="accent-reset">Как в теме</button>
+            </div>
+          </div>
+          <fieldset class="cb-field cb-seg">
+            <legend>Шрифт имени</legend>
+            <label><input type="radio" name="font" value="classic"><span>Классический</span></label>
+            <label><input type="radio" name="font" value="modern"><span>Современный</span></label>
+          </fieldset>
+        </div>
+        <label class="cb-switch">
+          <input type="checkbox" id="newyear">
+          <span class="cb-switch-ui" aria-hidden="true"></span>
+          <span>Новогоднее оформление внизу страницы: гирлянда, снег и поздравление</span>
+        </label>
+      </section>
+
+      <section class="cb-panel" aria-labelledby="h-nfc">
+        <h2 id="h-nfc">Как записать ссылку на NFC-карту</h2>
+        <div class="cb-nfc">
+          <ol class="cb-steps">
+            <li>Установите приложение <b>NFC Tools</b> (App Store или Google Play).</li>
+            <li>Откройте вкладку <b>Записать</b> → <b>Добавить запись</b> → <b>Ссылка/URL</b>.</li>
+            <li>Вставьте ссылку визитки (кнопка «Копировать» выше) и нажмите <b>OK</b>.</li>
+            <li>Нажмите <b>Записать</b> и поднесите карту к телефону.</li>
+            <li>Проверьте: приложите карту к другому телефону — откроется ваша страница.</li>
+          </ol>
+          <figure class="cb-qr" id="qr-box" hidden>
+            <div class="cb-qr-img" id="qr"></div>
+            <figcaption>QR-код этой же ссылки — для обратной стороны карты.</figcaption>
+            <button class="cb-btn cb-btn--quiet" type="button" id="qr-download">Скачать PNG</button>
+          </figure>
+        </div>
+        <p class="cb-hint">Ссылку на карту записываете один раз. Всё, что вы меняете здесь, появится на странице сразу после сохранения — перезаписывать карту не нужно.</p>
+      </section>
+    </main>
+
+    <aside class="cb-preview" id="preview-pane" aria-label="Предпросмотр">
+      <div class="cb-preview-head">
+        <span>Так увидят клиенты</span>
+        <button class="cb-btn cb-btn--quiet cb-preview-close" type="button" id="preview-close">Закрыть</button>
+      </div>
+      <div class="cb-phone">
+        <div class="cb-screen">
+          <div id="preview" class="bt"></div>
+        </div>
+      </div>
+    </aside>
+
+    <div class="cb-savebar">
+      <button class="cb-btn cb-preview-open" type="button" id="preview-open">Предпросмотр</button>
+      <p class="cb-status" id="status" role="status" aria-live="polite"></p>
+      <button class="cb-btn cb-btn--gold" type="button" id="save">Сохранить</button>
+    </div>
+  </div>
+
+  <script type="module" src="js/cabinet.js"></script>
+</body>
+</html>
