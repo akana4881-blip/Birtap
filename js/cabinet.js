@@ -1,4 +1,4 @@
-import { CONFIG } from './config.js';
+import { CONFIG, keysAreExample } from './config.js';
 import { createStore, SLUG_RE } from './store.js';
 import {
   render, normalizeProfile, LINK_TYPES, THEMES, ICONS, NFC_SVG, DAYS, SAMPLE_DAYS,
@@ -74,7 +74,7 @@ async function init() {
     setMsg('#auth-msg', 'Не удалось подключиться к базе. Проверьте интернет и ключи в config.js.', 'error');
     return;
   }
-  if (store.demo) $('#demo-note').hidden = false;
+  if (store.demo) $(keysAreExample() ? '#keys-note' : '#demo-note').hidden = false;
 
   store.onAuth((event, session) => {
     if (event === 'PASSWORD_RECOVERY') showRecovery();

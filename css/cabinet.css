@@ -697,3 +697,6 @@ html { scroll-behavior: smooth; }
 @media (prefers-reduced-motion: reduce) {
   .cb *, .cb *::before, .cb *::after { transition: none !important; animation: none !important; }
 }
+
+.cb-demo--warn { border-style: solid; border-color: var(--danger); color: var(--cream); background: rgba(255, 156, 138, .08); }
+.cb-demo--warn code { color: var(--gold-hi); }

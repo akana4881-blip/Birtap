@@ -106,4 +106,12 @@ export const CONFIG = {
   DEFAULT_SLUG: '',
 };
 
-export const isConfigured = () => Boolean(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY);
+// Примеры из инструкции (abcd1234, «…») — это не настоящие ключи: с ними сайт остаётся в демо-режиме.
+export const keysAreExample = () =>
+  /abcd1234|your-project/i.test(CONFIG.SUPABASE_URL) || /…|\.\.\.|ваш/i.test(CONFIG.SUPABASE_ANON_KEY);
+
+export const isConfigured = () =>
+  Boolean(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY) &&
+  /^https:\/\/[^/\s]+\.[^/\s]+\/?$/.test(CONFIG.SUPABASE_URL.trim()) &&
+  CONFIG.SUPABASE_ANON_KEY.trim().length >= 30 &&
+  !keysAreExample();
