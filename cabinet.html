@@ -87,6 +87,16 @@
         </div>
       </div>
 
+      <nav class="cb-nav" aria-label="Разделы кабинета">
+        <a href="#s-profile">Профиль</a>
+        <a href="#s-links">Кнопки</a>
+        <a href="#s-style">Оформление</a>
+        <a href="#s-place">Адрес и график</a>
+        <a href="#s-reviews">Оценка</a>
+        <a href="#s-inbox">Обращения <b class="cb-badge" id="inbox-badge" hidden></b></a>
+        <a href="#s-nfc">NFC</a>
+      </nav>
+
       <section class="cb-panel" aria-labelledby="h-address">
         <h2 id="h-address">Адрес страницы</h2>
         <label class="cb-field">
@@ -99,7 +109,7 @@
         <p class="cb-hint" id="slug-hint">Латинские буквы, цифры и дефис, от 3 до 32 символов. Эта ссылка записывается на NFC-карту.</p>
       </section>
 
-      <section class="cb-panel" aria-labelledby="h-profile">
+      <section class="cb-panel" id="s-profile" aria-labelledby="h-profile">
         <h2 id="h-profile">Профиль</h2>
         <div class="cb-avatar-row">
           <div class="cb-avatar" id="avatar-preview" aria-hidden="true"></div>
@@ -126,17 +136,18 @@
         </label>
       </section>
 
-      <section class="cb-panel" aria-labelledby="h-links">
+      <section class="cb-panel" id="s-links" aria-labelledby="h-links">
         <h2 id="h-links">Кнопки</h2>
         <p class="cb-hint">Порядок здесь — порядок на странице. Пустые кнопки не показываются.</p>
         <ol class="cb-links" id="links"></ol>
+        <div class="cb-quick" id="quick-add" aria-label="Быстро добавить кнопку"></div>
         <div class="cb-add">
           <select id="add-type" aria-label="Тип новой кнопки"></select>
           <button class="cb-btn cb-btn--gold" type="button" id="add-link">Добавить кнопку</button>
         </div>
       </section>
 
-      <section class="cb-panel" aria-labelledby="h-style">
+      <section class="cb-panel" id="s-style" aria-labelledby="h-style">
         <h2 id="h-style">Оформление</h2>
         <fieldset class="cb-themes" id="themes">
           <legend>Тема</legend>
@@ -155,9 +166,105 @@
             <label><input type="radio" name="font" value="modern"><span>Современный</span></label>
           </fieldset>
         </div>
+        <div class="cb-style-row">
+          <fieldset class="cb-field cb-seg">
+            <legend>Вид кнопок</legend>
+            <label><input type="radio" name="buttons" value="glass"><span>Стекло</span></label>
+            <label><input type="radio" name="buttons" value="outline"><span>Контур</span></label>
+            <label><input type="radio" name="buttons" value="solid"><span>Заливка</span></label>
+          </fieldset>
+          <fieldset class="cb-field cb-seg">
+            <legend>Форма кнопок</legend>
+            <label><input type="radio" name="shape" value="soft"><span>Скруглённые</span></label>
+            <label><input type="radio" name="shape" value="pill"><span>Овальные</span></label>
+          </fieldset>
+        </div>
       </section>
 
-      <section class="cb-panel" aria-labelledby="h-nfc">
+      <section class="cb-panel" id="s-place" aria-labelledby="h-place">
+        <div class="cb-panel-head">
+          <h2 id="h-place">Адрес и график работы</h2>
+          <label class="cb-switch"><input type="checkbox" id="place-on"><span>Показывать</span></label>
+        </div>
+        <div class="cb-collapsible" id="place-body">
+          <label class="cb-field">
+            <span>Адрес</span>
+            <input type="text" id="place-address" maxlength="160" placeholder="г. Алматы, пр. Абая, 150, 1 этаж">
+          </label>
+          <label class="cb-field">
+            <span>Ссылка для кнопки «Маршрут» <em class="cb-count">необязательно</em></span>
+            <input type="text" id="place-map" maxlength="300" placeholder="Ссылка на точку в 2GIS или Google Maps" autocomplete="off" spellcheck="false">
+          </label>
+          <p class="cb-hint" id="place-map-hint"></p>
+          <label class="cb-check"><input type="checkbox" id="place-allday"><span>Работаем круглосуточно</span></label>
+          <div class="cb-days" id="days"></div>
+          <div class="cb-days-actions" id="days-actions">
+            <button class="cb-btn cb-btn--quiet" type="button" id="days-weekdays">Пн–Пт как понедельник</button>
+            <button class="cb-btn cb-btn--quiet" type="button" id="days-all">Все дни как понедельник</button>
+          </div>
+          <label class="cb-field">
+            <span>Примечание <em class="cb-count">необязательно</em></span>
+            <input type="text" id="place-note" maxlength="120" placeholder="Перерыв 13:00–14:00">
+          </label>
+        </div>
+      </section>
+
+      <section class="cb-panel" id="s-reviews" aria-labelledby="h-reviews">
+        <div class="cb-panel-head">
+          <h2 id="h-reviews">Оценка и отзывы в 2GIS</h2>
+          <label class="cb-switch"><input type="checkbox" id="reviews-on"><span>Показывать</span></label>
+        </div>
+        <div class="cb-collapsible" id="reviews-body">
+          <p class="cb-hint">Посетитель ставит звёзды и нажимает «Отправить» — сразу открываются отзывы вашей точки в 2GIS. Текст, который он написал, мы копируем: в 2GIS останется отметить звёзды, вставить текст и нажать «Отправить».</p>
+          <label class="cb-field">
+            <span>Заголовок</span>
+            <input type="text" id="reviews-title" maxlength="60" placeholder="Оцените нас">
+          </label>
+          <label class="cb-field">
+            <span>Ссылка на отзывы в 2GIS</span>
+            <input type="text" id="reviews-url" maxlength="300" placeholder="https://2gis.kz/almaty/firm/70000001234567/tab/reviews" autocomplete="off" spellcheck="false">
+          </label>
+          <p class="cb-hint" id="reviews-url-hint"></p>
+          <details class="cb-howto">
+            <summary>Где взять ссылку на отзывы</summary>
+            <ol>
+              <li>Откройте <b>2gis.kz</b> в браузере и найдите свою точку.</li>
+              <li>Откройте вкладку <b>Отзывы</b>.</li>
+              <li>Скопируйте адрес из строки браузера и вставьте сюда.</li>
+            </ol>
+            <p>Можно не вставлять: если у кнопки 2GIS ссылка вида <code>…/firm/123…</code>, вкладку отзывов найдём сами.</p>
+          </details>
+          <div class="cb-stats" id="stats" hidden></div>
+
+          <div class="cb-subpanel">
+            <div class="cb-panel-head">
+              <h3>«Что-то пошло не так?»</h3>
+              <label class="cb-switch"><input type="checkbox" id="feedback-on"><span>Показывать</span></label>
+            </div>
+            <p class="cb-hint">Форма под звёздами: недовольный посетитель пишет вам лично, а не в публичные отзывы.</p>
+            <fieldset class="cb-field cb-radio-list" id="feedback-mode">
+              <legend>Куда приходят сообщения</legend>
+              <label><input type="radio" name="fb-mode" value="inbox"><span><b>В кабинет</b> — раздел «Обращения» ниже</span></label>
+              <label><input type="radio" name="fb-mode" value="whatsapp"><span><b>Мне в WhatsApp</b> — у посетителя откроется WhatsApp с готовым сообщением</span></label>
+            </fieldset>
+            <label class="cb-field" id="feedback-phone-field">
+              <span>Номер WhatsApp для сообщений</span>
+              <input type="tel" id="feedback-phone" maxlength="20" placeholder="+7 777 123 45 67">
+            </label>
+          </div>
+        </div>
+      </section>
+
+      <section class="cb-panel" id="s-inbox" aria-labelledby="h-inbox">
+        <div class="cb-panel-head">
+          <h2 id="h-inbox">Обращения</h2>
+          <button class="cb-btn cb-btn--quiet" type="button" id="inbox-refresh">Обновить</button>
+        </div>
+        <p class="cb-hint" id="inbox-hint">Сообщения из формы «Что-то пошло не так?» на вашей странице. Их видите только вы.</p>
+        <ul class="cb-inbox" id="inbox"></ul>
+      </section>
+
+      <section class="cb-panel" id="s-nfc" aria-labelledby="h-nfc">
         <h2 id="h-nfc">Как записать ссылку на NFC-карту</h2>
         <div class="cb-nfc">
           <ol class="cb-steps">

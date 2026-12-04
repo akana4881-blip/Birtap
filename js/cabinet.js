@@ -1,31 +1,39 @@
 import { CONFIG } from './config.js';
 import { createStore, SLUG_RE } from './store.js';
-import { render, normalizeProfile, LINK_TYPES, THEMES, ICONS, NFC_SVG, buildHref, displayValue } from './profile.js';
+import {
+  render, normalizeProfile, LINK_TYPES, THEMES, ICONS, NFC_SVG, DAYS, SAMPLE_DAYS,
+  displayValue, linkAction, reviewsUrl, mapUrl, safeUrl, phoneDigits, formatPhone, copyText,
+} from './profile.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 
 const QR_LIB = new URL('./vendor/qrcode.js', import.meta.url).href;
+const MAX_LINKS = 24;
+const DAYS_FULL = ['Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота', 'Воскресенье'];
+const QUICK = ['whatsapp', 'instagram', '2gis', 'wifi', 'menu', 'tips', 'kaspi', 'booking', 'price', 'telegram', 'phone'];
 
+const SVG = (d, w = 1.7) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const UI = {
-  up: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>',
-  down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>',
-  eye: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>',
-  eyeOff: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l16 16"/><path d="M9.9 5.8A9.8 9.8 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-3.2 3.9M6.3 7.6A16.6 16.6 0 0 0 2.5 12S6 18.5 12 18.5a9.6 9.6 0 0 0 4-.9"/></svg>',
-  trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 7h15M10 11v6M14 11v6M6.5 7l.8 12a2 2 0 0 0 2 1.9h5.4a2 2 0 0 0 2-1.9l.8-12M9 7V4.5h6V7"/></svg>',
+  up: SVG('<path d="M6 15l6-6 6 6"/>', 1.8),
+  down: SVG('<path d="M6 9l6 6 6-6"/>', 1.8),
+  eye: SVG('<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>'),
+  eyeOff: SVG('<path d="M4 4l16 16"/><path d="M9.9 5.8A9.8 9.8 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-3.2 3.9M6.3 7.6A16.6 16.6 0 0 0 2.5 12S6 18.5 12 18.5a9.6 9.6 0 0 0 4-.9"/>'),
+  trash: SVG('<path d="M4.5 7h15M10 11v6M14 11v6M6.5 7l.8 12a2 2 0 0 0 2 1.9h5.4a2 2 0 0 0 2-1.9l.8-12M9 7V4.5h6V7"/>'),
+  plus: SVG('<path d="M12 5v14M5 12h14"/>', 1.9),
 };
 
 const BLANK = () => normalizeProfile({
   name: '', subtitle: '', about: '', theme: 'bordo',
-  links: [
-    { id: uid(), type: 'whatsapp', value: '' },
-    { id: uid(), type: 'instagram', value: '' },
-    { id: uid(), type: '2gis', value: '' },
-  ],
+  links: ['whatsapp', 'instagram', '2gis', 'wifi', 'menu', 'tips'].map((type) => ({ id: uid(), type, value: '' })),
+  place: { on: true, address: '', days: SAMPLE_DAYS() },
+  reviews: { on: true },
+  feedback: { on: true, mode: 'inbox' },
 });
 
 let store;
 let slug = '';
+let savedSlug = '';
 let profile = BLANK();
 let dirty = false;
 let stopPreview = null;
@@ -35,6 +43,13 @@ let authMode = 'signin';
 let qrLib = null;
 
 function uid() { return Math.random().toString(36).slice(2, 10); }
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
 
 function pageUrl(s = slug) {
   const u = new URL('./', location.href);
@@ -79,10 +94,10 @@ function show(id) {
 }
 
 function setMsg(sel, text, kind) {
-  const el = $(sel);
-  el.textContent = text || '';
-  el.classList.toggle('is-error', kind === 'error');
-  el.classList.toggle('is-ok', kind === 'ok');
+  const e = $(sel);
+  e.textContent = text || '';
+  e.classList.toggle('is-error', kind === 'error');
+  e.classList.toggle('is-ok', kind === 'ok');
 }
 
 /* ---------- вход ---------- */
@@ -184,12 +199,13 @@ async function openEditor(session) {
   try {
     const mine = await store.loadMine();
     if (mine) {
-      slug = mine.slug;
+      slug = savedSlug = mine.slug;
       profile = normalizeProfile(mine.data);
       setStatus('Все изменения сохранены.', 'ok');
     } else {
       const fromEmail = (session?.user?.email || '').split('@')[0].toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '');
       slug = SLUG_RE.test(fromEmail) ? fromEmail : '';
+      savedSlug = '';
       profile = BLANK();
       setStatus('Заполните страницу и нажмите «Сохранить».');
     }
@@ -199,24 +215,45 @@ async function openEditor(session) {
   dirty = false;
   fillForm();
   preview(true);
+  loadInbox();
+  loadStats();
 }
 
 function fillForm() {
   $('#slug').value = slug;
-  for (const el of $$('[data-field]')) el.value = profile[el.dataset.field] || '';
+  for (const e of $$('[data-field]')) e.value = profile[e.dataset.field] || '';
   $(`#themes input[value="${profile.theme}"]`).checked = true;
   $(`input[name="font"][value="${profile.font}"]`).checked = true;
+  $(`input[name="buttons"][value="${profile.buttons}"]`).checked = true;
+  $(`input[name="shape"][value="${profile.shape}"]`).checked = true;
   syncAccent();
   syncAvatar();
   syncAbout();
   renderLinks();
   syncSlug();
+
+  const p = profile.place;
+  $('#place-on').checked = p.on;
+  $('#place-address').value = p.address;
+  $('#place-map').value = p.mapUrl;
+  $('#place-allday').checked = p.allDay;
+  $('#place-note').value = p.note;
+  renderDays();
+  syncPlace();
+
+  $('#reviews-on').checked = profile.reviews.on;
+  $('#reviews-title').value = profile.reviews.title;
+  $('#reviews-url').value = profile.reviews.url;
+  $('#feedback-on').checked = profile.feedback.on;
+  $(`input[name="fb-mode"][value="${profile.feedback.mode}"]`).checked = true;
+  $('#feedback-phone').value = profile.feedback.phone;
+  syncReviews();
 }
 
 function setStatus(text, kind) {
-  const el = $('#status');
-  el.textContent = text;
-  el.className = 'cb-status' + (kind ? ` is-${kind}` : '');
+  const e = $('#status');
+  e.textContent = text;
+  e.className = 'cb-status' + (kind ? ` is-${kind}` : '');
 }
 
 function changed() {
@@ -299,6 +336,13 @@ function syncAbout() {
   $('#about-count').textContent = n ? `${n}/240` : '';
 }
 
+function setHint(sel, text, kind) {
+  const e = $(sel);
+  e.textContent = text;
+  e.classList.toggle('is-error', kind === 'error');
+  e.classList.toggle('is-ok', kind === 'ok');
+}
+
 /* ---------- кнопки-ссылки ---------- */
 
 function typeOptions(selected) {
@@ -322,12 +366,27 @@ function iconBtn(svg, label, onClick, extra = '') {
 }
 
 function checkLine(l) {
-  const p = document.createElement('p');
-  p.className = 'cb-link-check';
+  const p = el('p', 'cb-link-check');
   const v = l.value.trim();
+  if (l.type === 'wifi') {
+    if (!v && !l.ssid.trim()) {
+      p.textContent = 'Впишите название сети и пароль. Пустая кнопка не показывается.';
+    } else {
+      const parts = [l.ssid.trim() && 'название сети', v && 'пароль'].filter(Boolean).join(' и ');
+      p.textContent = `Гость нажмёт кнопку и увидит ${parts} с кнопкой «Скопировать».`;
+      p.classList.add('is-ok');
+    }
+    return p;
+  }
   if (!v) {
     p.textContent = 'Пустая кнопка не показывается на странице.';
-  } else if (buildHref(l.type, v)) {
+    return p;
+  }
+  const act = linkAction(l);
+  if (act && act.kind === 'reveal') {
+    p.textContent = 'Покажется этот номер с кнопкой «Скопировать». Можно вставить и ссылку на оплату.';
+    p.classList.add('is-ok');
+  } else if (act) {
     p.textContent = `Откроется: ${displayValue(l.type, v)}`;
     p.classList.add('is-ok');
   } else {
@@ -344,58 +403,59 @@ function checkLine(l) {
   return p;
 }
 
+function textInput(value, placeholder, label, max) {
+  const i = document.createElement('input');
+  i.type = 'text';
+  i.value = value || '';
+  i.placeholder = placeholder;
+  i.setAttribute('aria-label', label);
+  i.autocomplete = 'off';
+  i.spellcheck = false;
+  if (max) i.maxLength = max;
+  return i;
+}
+
 function renderLinks(newId) {
   const list = $('#links');
   list.replaceChildren();
   profile.links.forEach((l, i) => {
-    const li = document.createElement('li');
-    li.className = 'cb-link-row' + (l.on ? '' : ' is-off') + (l.id === newId ? ' is-new' : '');
+    const t = LINK_TYPES[l.type];
+    const li = el('li', 'cb-link-row' + (l.on ? '' : ' is-off') + (l.id === newId ? ' is-new' : ''));
 
-    const head = document.createElement('div');
-    head.className = 'cb-link-head';
-    const ico = document.createElement('span');
-    ico.className = 'cb-link-ico';
+    const head = el('div', 'cb-link-head');
+    const ico = el('span', 'cb-link-ico');
     ico.innerHTML = ICONS[l.type] || ICONS.link;
     const sel = document.createElement('select');
     sel.setAttribute('aria-label', 'Тип кнопки');
     sel.append(...typeOptions(l.type));
     sel.addEventListener('change', () => { l.type = sel.value; renderLinks(); changed(); });
+    const up = iconBtn(UI.up, 'Выше', () => move(i, -1));
+    const down = iconBtn(UI.down, 'Ниже', () => move(i, 1));
+    up.disabled = i === 0;
+    down.disabled = i === profile.links.length - 1;
     head.append(ico, sel,
       iconBtn(l.on ? UI.eye : UI.eyeOff, l.on ? 'Скрыть кнопку' : 'Показать кнопку', () => { l.on = !l.on; renderLinks(); changed(); }),
-      iconBtn(UI.up, 'Выше', () => move(i, -1)),
-      iconBtn(UI.down, 'Ниже', () => move(i, 1)),
-      iconBtn(UI.trash, 'Удалить кнопку', () => {
-        profile.links.splice(i, 1); renderLinks(); changed();
-      }, 'is-danger'),
+      up, down,
+      iconBtn(UI.trash, 'Удалить кнопку', () => { profile.links.splice(i, 1); renderLinks(); changed(); }, 'is-danger'),
     );
-    head.children[3].disabled = i === 0;
-    head.children[4].disabled = i === profile.links.length - 1;
 
-    const fields = document.createElement('div');
-    fields.className = 'cb-link-fields';
-    const val = document.createElement('input');
-    val.type = ['phone', 'whatsapp'].includes(l.type) ? 'tel' : l.type === 'email' ? 'email' : 'text';
-    val.value = l.value;
-    val.placeholder = LINK_TYPES[l.type].placeholder;
-    val.setAttribute('aria-label', `${LINK_TYPES[l.type].label}: номер или ссылка`);
-    val.autocomplete = 'off';
-    val.spellcheck = false;
-    const lab = document.createElement('input');
-    lab.type = 'text';
-    lab.value = l.label;
-    lab.maxLength = 40;
-    lab.placeholder = `Надпись: ${LINK_TYPES[l.type].label}`;
-    lab.setAttribute('aria-label', 'Надпись на кнопке');
-    fields.append(val, lab);
-
+    const fields = el('div', 'cb-link-fields' + (l.type === 'wifi' ? ' cb-link-fields--3' : ''));
     let check = checkLine(l);
-    val.addEventListener('input', () => {
-      l.value = val.value;
-      const next = checkLine(l);
-      check.replaceWith(next); check = next;
-      changed();
-    });
+    const recheck = () => { const next = checkLine(l); check.replaceWith(next); check = next; };
+
+    if (l.type === 'wifi') {
+      const ssid = textInput(l.ssid, t.ssidPlaceholder, 'Wi-Fi: название сети', 64);
+      ssid.addEventListener('input', () => { l.ssid = ssid.value; recheck(); changed(); });
+      fields.append(ssid);
+    }
+    const val = textInput(l.value, t.placeholder, `${t.label}: ${l.type === 'wifi' ? 'пароль' : 'номер или ссылка'}`, 300);
+    if (['phone', 'whatsapp'].includes(l.type)) val.type = 'tel';
+    if (l.type === 'email') val.type = 'email';
+    val.addEventListener('input', () => { l.value = val.value; recheck(); changed(); });
+    const lab = textInput(l.label, `Надпись: ${t.label}`, 'Надпись на кнопке', 40);
+    lab.spellcheck = true;
     lab.addEventListener('input', () => { l.label = lab.value; changed(); });
+    fields.append(val, lab);
 
     li.append(head, fields, check);
     list.append(li);
@@ -409,6 +469,217 @@ function move(i, d) {
   profile.links.splice(j, 0, x);
   renderLinks();
   changed();
+}
+
+function addLink(type) {
+  if (profile.links.length >= MAX_LINKS) return setStatus(`Можно добавить до ${MAX_LINKS} кнопок.`, 'error');
+  const id = uid();
+  profile.links.push({ id, type, value: '', ssid: '', label: '', on: true });
+  renderLinks(id);
+  changed();
+  const rows = $$('.cb-link-row');
+  const last = rows[rows.length - 1];
+  last.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  $('.cb-link-fields input', last).focus({ preventScroll: true });
+}
+
+/* ---------- адрес и график ---------- */
+
+function timeInput(value, label, onChange) {
+  const i = document.createElement('input');
+  i.type = 'time';
+  i.value = value;
+  i.step = 300;
+  i.setAttribute('aria-label', label);
+  i.addEventListener('change', () => { if (/^\d\d:\d\d$/.test(i.value)) onChange(i.value); });
+  return i;
+}
+
+function renderDays() {
+  const box = $('#days');
+  box.replaceChildren();
+  profile.place.days.forEach((d, i) => {
+    const row = el('div', 'cb-day' + (d.off ? ' is-off' : ''));
+    const name = el('span', 'cb-day-name', DAYS[i]);
+    name.title = DAYS_FULL[i];
+    const open = timeInput(d.open, `${DAYS_FULL[i]}: открытие`, (v) => { d.open = v; changed(); });
+    const close = timeInput(d.close, `${DAYS_FULL[i]}: закрытие`, (v) => { d.close = v; changed(); });
+    const dash = el('span', 'cb-day-dash', '—');
+    dash.setAttribute('aria-hidden', 'true');
+    const offLabel = el('label', 'cb-check cb-day-off');
+    const off = document.createElement('input');
+    off.type = 'checkbox';
+    off.checked = d.off;
+    off.addEventListener('change', () => {
+      d.off = off.checked;
+      row.classList.toggle('is-off', d.off);
+      open.disabled = close.disabled = d.off;
+      changed();
+    });
+    open.disabled = close.disabled = d.off;
+    offLabel.append(off, el('span', null, 'Выходной'));
+    row.append(name, open, dash, close, offLabel);
+    box.append(row);
+  });
+}
+
+function copyMonday(upTo) {
+  const m = profile.place.days[0];
+  for (let i = 1; i <= upTo; i++) profile.place.days[i] = { ...m };
+  renderDays();
+  changed();
+}
+
+function syncPlace() {
+  const p = profile.place;
+  $('#place-body').classList.toggle('is-collapsed', !p.on);
+  $('#days').hidden = $('#days-actions').hidden = p.allDay;
+  const own = p.mapUrl.trim();
+  if (own && !safeUrl(own)) return setHint('#place-map-hint', 'Проверьте ссылку: например https://2gis.kz/…', 'error');
+  const route = mapUrl(profile);
+  if (own) setHint('#place-map-hint', `«Маршрут» откроет: ${new URL(route).hostname.replace(/^www\./, '')}`, 'ok');
+  else if (route) setHint('#place-map-hint', /\/search\//.test(route) ? 'Без ссылки «Маршрут» найдёт ваш адрес в 2GIS.' : '«Маршрут» откроет вашу точку из кнопки 2GIS.', 'ok');
+  else setHint('#place-map-hint', 'Впишите адрес — появится кнопка «Маршрут».');
+}
+
+/* ---------- отзывы и обратная связь ---------- */
+
+function syncReviews() {
+  $('#reviews-body').classList.toggle('is-collapsed', !profile.reviews.on);
+  const own = profile.reviews.url.trim();
+  const url = reviewsUrl(profile);
+  if (own && !safeUrl(own)) {
+    setHint('#reviews-url-hint', 'Проверьте ссылку: она должна начинаться с https://2gis.kz/…', 'error');
+  } else if (own) {
+    setHint('#reviews-url-hint', /2gis\./i.test(url) ? 'Кнопка «Отправить» откроет эту страницу отзывов.' : 'Кнопка «Отправить» откроет эту ссылку. Убедитесь, что это страница отзывов.', 'ok');
+  } else if (/\/tab\/reviews$/.test(url)) {
+    setHint('#reviews-url-hint', 'Взяли из кнопки 2GIS: откроется вкладка отзывов вашей точки.', 'ok');
+  } else if (url) {
+    setHint('#reviews-url-hint', 'Кнопка 2GIS ведёт не на конкретную точку — вставьте сюда ссылку на отзывы, чтобы они открывались сразу.', 'error');
+  } else {
+    setHint('#reviews-url-hint', 'Без ссылки звёзды попадут только в статистику кабинета.');
+  }
+
+  $('#feedback-mode').classList.toggle('is-collapsed', !profile.feedback.on);
+  const wa = profile.feedback.mode === 'whatsapp';
+  $('#feedback-phone-field').hidden = !profile.feedback.on || !wa;
+  $('#inbox-hint').textContent = wa && profile.feedback.on
+    ? 'Сейчас сообщения приходят вам в WhatsApp. Чтобы получать их сюда, выберите «В кабинет» в разделе «Оценка».'
+    : 'Сообщения из формы «Что-то пошло не так?» на вашей странице. Их видите только вы.';
+}
+
+const fmtDate = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+
+async function loadInbox() {
+  const list = $('#inbox');
+  if (!savedSlug) {
+    list.replaceChildren(el('li', 'cb-inbox-empty', 'Сохраните страницу — сюда начнут приходить сообщения посетителей.'));
+    setBadge(0);
+    return;
+  }
+  let items;
+  try {
+    items = await store.listFeedback();
+  } catch (e) {
+    list.replaceChildren(el('li', 'cb-inbox-empty is-error', e.message));
+    return;
+  }
+  setBadge(items.filter((m) => !m.is_read).length);
+  if (!items.length) {
+    list.replaceChildren(el('li', 'cb-inbox-empty', 'Пока сообщений нет. И это хорошо.'));
+    return;
+  }
+  list.replaceChildren(...items.map(inboxItem));
+}
+
+function inboxItem(m) {
+  const li = el('li', 'cb-inbox-item' + (m.is_read ? '' : ' is-unread'));
+  const meta = el('div', 'cb-inbox-meta');
+  if (!m.is_read) meta.append(el('b', 'cb-inbox-new', 'Новое'));
+  meta.append(el('time', null, fmtDate.format(new Date(m.created_at))));
+  if (m.rating) {
+    const r = el('span', 'cb-inbox-stars', '★'.repeat(m.rating) + '☆'.repeat(5 - m.rating));
+    r.setAttribute('aria-label', `Оценка ${m.rating} из 5`);
+    meta.append(r);
+  }
+  const text = el('p', 'cb-inbox-text', m.message);
+  li.append(meta, text);
+  if (m.contact) {
+    const c = el('p', 'cb-inbox-contact', 'Контакт: ');
+    const d = phoneDigits(m.contact);
+    if (d) {
+      const a = el('a', null, formatPhone(d));
+      a.href = `https://wa.me/${d}`;
+      a.target = '_blank';
+      a.rel = 'noopener';
+      c.append(a);
+    } else {
+      c.append(m.contact);
+    }
+    li.append(c);
+  }
+  const actions = el('div', 'cb-inbox-actions');
+  const read = el('button', 'cb-btn cb-btn--quiet', m.is_read ? 'Отметить новым' : 'Прочитано');
+  read.type = 'button';
+  read.addEventListener('click', async () => {
+    try { await store.markRead(m.id, !m.is_read); loadInbox(); } catch (e) { setStatus(e.message, 'error'); }
+  });
+  const copy = el('button', 'cb-btn cb-btn--quiet', 'Копировать');
+  copy.type = 'button';
+  copy.addEventListener('click', async () => {
+    await copyText([m.message, m.contact].filter(Boolean).join('\n'));
+    copy.textContent = 'Скопировано';
+    setTimeout(() => { copy.textContent = 'Копировать'; }, 1500);
+  });
+  const del = el('button', 'cb-btn cb-btn--quiet is-danger', 'Удалить');
+  del.type = 'button';
+  del.addEventListener('click', async () => {
+    if (!confirm('Удалить это сообщение?')) return;
+    try { await store.deleteFeedback(m.id); loadInbox(); } catch (e) { setStatus(e.message, 'error'); }
+  });
+  actions.append(read, copy, del);
+  li.append(actions);
+  return li;
+}
+
+function setBadge(n) {
+  const b = $('#inbox-badge');
+  b.hidden = !n;
+  b.textContent = n > 99 ? '99+' : String(n);
+}
+
+async function loadStats() {
+  const box = $('#stats');
+  if (!savedSlug) { box.hidden = true; return; }
+  let s;
+  try { s = await store.ratingStats(); } catch { box.hidden = true; return; }
+  box.hidden = false;
+  box.replaceChildren();
+  if (!s.count) {
+    box.append(el('p', 'cb-hint', 'Оценок пока нет. Здесь появится средняя оценка по всем, кто нажал «Отправить».'));
+    return;
+  }
+  const head = el('div', 'cb-stats-head');
+  head.append(el('b', 'cb-stats-avg', s.avg.toFixed(1).replace('.', ',')),
+    el('span', 'cb-stats-stars', '★'.repeat(Math.round(s.avg)) + '☆'.repeat(5 - Math.round(s.avg))),
+    el('span', 'cb-hint', `${s.count} ${plural(s.count, 'оценка', 'оценки', 'оценок')}`));
+  box.append(head);
+  for (let i = 4; i >= 0; i--) {
+    const row = el('div', 'cb-stats-row');
+    const bar = el('span', 'cb-stats-bar');
+    const fill = el('i');
+    fill.style.width = `${(s.dist[i] / s.count) * 100}%`;
+    bar.append(fill);
+    row.append(el('span', null, `${i + 1} ★`), bar, el('span', null, String(s.dist[i])));
+    box.append(row);
+  }
+}
+
+function plural(n, one, few, many) {
+  const a = n % 10, b = n % 100;
+  if (a === 1 && b !== 11) return one;
+  if (a >= 2 && a <= 4 && (b < 12 || b > 14)) return few;
+  return many;
 }
 
 /* ---------- фото ---------- */
@@ -499,27 +770,23 @@ function bindEditor() {
   // Темы
   const themes = $('#themes');
   for (const [key, t] of Object.entries(THEMES)) {
-    const label = document.createElement('label');
-    label.className = 'cb-theme';
+    const label = el('label', 'cb-theme');
     const input = document.createElement('input');
     input.type = 'radio'; input.name = 'theme'; input.value = key;
-    const chip = document.createElement('span');
-    chip.className = 'cb-theme-chip';
+    const chip = el('span', 'cb-theme-chip');
     chip.style.background = `linear-gradient(140deg, ${t.card1}, ${t.card2})`;
     if (t.light) chip.style.boxShadow = `inset 0 0 0 6px ${t.bg1}`;
     chip.innerHTML = `<svg viewBox="0 0 856 540" preserveAspectRatio="none" aria-hidden="true"><path d="M-10 160 C 150 125 290 60 410 -10" stroke="${t.cardAccent || t.accent}"/><path d="M470 560 C 600 455 735 395 870 372" stroke="${t.cardAccent || t.accent}"/></svg>`;
-    const name = document.createElement('span');
-    name.textContent = t.name;
-    label.append(input, chip, name);
+    label.append(input, chip, el('span', null, t.name));
     input.addEventListener('change', () => { profile.theme = key; syncAccent(); changed(); });
     themes.append(label);
   }
 
   // Поля профиля
-  for (const el of $$('[data-field]')) {
-    el.addEventListener('input', () => {
-      profile[el.dataset.field] = el.value;
-      if (el.dataset.field === 'about') syncAbout();
+  for (const f of $$('[data-field]')) {
+    f.addEventListener('input', () => {
+      profile[f.dataset.field] = f.value;
+      if (f.dataset.field === 'about') syncAbout();
       changed();
     });
   }
@@ -532,23 +799,61 @@ function bindEditor() {
     changed();
   });
 
+  // Оформление
   $('#accent').addEventListener('input', (e) => { profile.accent = e.target.value; $('#accent-reset').hidden = false; changed(); });
   $('#accent-reset').addEventListener('click', () => { profile.accent = ''; syncAccent(); changed(); });
-  $$('input[name="font"]').forEach((r) => r.addEventListener('change', () => { profile.font = r.value; changed(); }));
+  for (const name of ['font', 'buttons', 'shape']) {
+    $$(`input[name="${name}"]`).forEach((r) => r.addEventListener('change', () => { profile[name] = r.value; changed(); }));
+  }
 
   // Кнопки
-  $('#add-type').append(...typeOptions('telegram'));
-  $('#add-link').addEventListener('click', () => {
-    if (profile.links.length >= 20) return setStatus('Можно добавить до 20 кнопок.', 'error');
-    const id = uid();
-    profile.links.push({ id, type: $('#add-type').value, value: '', label: '', on: true });
-    renderLinks(id);
+  $('#add-type').append(...typeOptions('wifi'));
+  $('#add-link').addEventListener('click', () => addLink($('#add-type').value));
+  const quick = $('#quick-add');
+  quick.append(el('span', 'cb-quick-label', 'Быстро добавить:'));
+  for (const type of QUICK) {
+    const b = el('button', 'cb-chip');
+    b.type = 'button';
+    const ico = el('span', 'cb-chip-ico');
+    ico.innerHTML = ICONS[type];
+    b.append(ico, LINK_TYPES[type].label);
+    b.addEventListener('click', () => addLink(type));
+    quick.append(b);
+  }
+
+  // Адрес и график
+  $('#place-on').addEventListener('change', (e) => { profile.place.on = e.target.checked; syncPlace(); changed(); });
+  $('#place-address').addEventListener('input', (e) => { profile.place.address = e.target.value; syncPlace(); changed(); });
+  $('#place-map').addEventListener('input', (e) => { profile.place.mapUrl = e.target.value; syncPlace(); changed(); });
+  $('#place-allday').addEventListener('change', (e) => { profile.place.allDay = e.target.checked; syncPlace(); changed(); });
+  $('#place-note').addEventListener('input', (e) => { profile.place.note = e.target.value; changed(); });
+  $('#days-weekdays').addEventListener('click', () => copyMonday(4));
+  $('#days-all').addEventListener('click', () => copyMonday(6));
+
+  // Оценка и обратная связь
+  $('#reviews-on').addEventListener('change', (e) => { profile.reviews.on = e.target.checked; syncReviews(); changed(); });
+  $('#reviews-title').addEventListener('input', (e) => { profile.reviews.title = e.target.value; changed(); });
+  $('#reviews-url').addEventListener('input', (e) => { profile.reviews.url = e.target.value; syncReviews(); changed(); });
+  $('#feedback-on').addEventListener('change', (e) => { profile.feedback.on = e.target.checked; syncReviews(); changed(); });
+  $$('input[name="fb-mode"]').forEach((r) => r.addEventListener('change', () => {
+    profile.feedback.mode = r.value;
+    if (r.value === 'whatsapp' && !profile.feedback.phone) {
+      const wa = profile.links.find((l) => l.type === 'whatsapp' && phoneDigits(l.value));
+      if (wa) { profile.feedback.phone = formatPhone(wa.value); $('#feedback-phone').value = profile.feedback.phone; }
+    }
+    syncReviews();
     changed();
-    const rows = $$('.cb-link-row');
-    const last = rows[rows.length - 1];
-    last.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    $('.cb-link-fields input', last).focus({ preventScroll: true });
+  }));
+  $('#feedback-phone').addEventListener('input', (e) => { profile.feedback.phone = e.target.value; changed(); });
+
+  // Входящие
+  $('#inbox-refresh').addEventListener('click', () => { loadInbox(); loadStats(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && !$('#editor').hidden) { loadInbox(); loadStats(); }
   });
+
+  // Если ссылка 2GIS поменялась — обновить подсказки
+  $('#links').addEventListener('input', () => { syncReviews(); syncPlace(); });
 
   // Фото
   $('#avatar-file').addEventListener('change', async (e) => {
@@ -576,13 +881,7 @@ function bindEditor() {
 
   // Ссылка
   $('#copy-url').addEventListener('click', async () => {
-    const url = pageUrl();
-    try {
-      await navigator.clipboard.writeText(url);
-    } catch {
-      const t = document.createElement('textarea');
-      t.value = url; document.body.append(t); t.select(); document.execCommand('copy'); t.remove();
-    }
+    await copyText(pageUrl());
     const b = $('#copy-url');
     b.textContent = 'Скопировано';
     setTimeout(() => { b.textContent = 'Копировать'; }, 1600);
@@ -594,6 +893,16 @@ function bindEditor() {
     });
   }
   $('#qr-download').addEventListener('click', downloadQr);
+
+  // Навигация по разделам: подсветка текущего
+  const navLinks = $$('.cb-nav a');
+  const io = new IntersectionObserver((entries) => {
+    for (const en of entries) {
+      if (!en.isIntersecting) continue;
+      navLinks.forEach((a) => a.classList.toggle('is-active', a.getAttribute('href') === `#${en.target.id}`));
+    }
+  }, { rootMargin: '-30% 0px -60% 0px' });
+  navLinks.forEach((a) => { const t = $(a.getAttribute('href')); if (t) io.observe(t); });
 
   // Сохранение
   $('#save').addEventListener('click', save);
@@ -618,6 +927,11 @@ async function save() {
     $('[data-field="name"]').focus();
     return;
   }
+  if (profile.feedback.on && profile.feedback.mode === 'whatsapp' && !phoneDigits(profile.feedback.phone)) {
+    setStatus('Впишите номер WhatsApp для сообщений «Что-то пошло не так?».', 'error');
+    $('#feedback-phone').focus();
+    return;
+  }
   const btn = $('#save');
   btn.disabled = true;
   setStatus('Сохраняем…');
@@ -630,7 +944,10 @@ async function save() {
       return;
     }
     dirty = false;
+    const first = !savedSlug;
+    savedSlug = slug;
     setStatus('Сохранено. Страница по ссылке уже обновилась.', 'ok');
+    if (first) { loadInbox(); loadStats(); }
   } catch (e) {
     setStatus(e.message, 'error');
   } finally {

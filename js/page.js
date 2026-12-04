@@ -1,6 +1,6 @@
 import { CONFIG, isConfigured } from './config.js';
-import { render } from './profile.js';
-import { fetchPublicProfile } from './store.js';
+import { render, normalizeProfile, phoneDigits, openExternal } from './profile.js';
+import { fetchPublicProfile, sendFeedback, sendRating } from './store.js';
 
 const root = document.getElementById('page');
 const params = new URLSearchParams(location.search);
@@ -13,12 +13,40 @@ const opts = {
   pageUrl: location.href,
 };
 
+/** Куда уходят оценки и сообщения «Что-то пошло не так». */
+function feedbackOptions(profile, pageSlug) {
+  const prof = normalizeProfile(profile);
+  const fbPhone = phoneDigits(prof.feedback.phone) || (pageSlug ? '' : phoneDigits(CONFIG.SELLER_PHONE));
+  const out = {};
+  if (pageSlug) out.onRate = (stars) => sendRating(pageSlug, stars);
+
+  if (prof.feedback.mode === 'whatsapp' || !pageSlug) {
+    if (!fbPhone) return out;
+    out.feedbackVia = 'whatsapp';
+    out.onFeedback = ({ message, contact, rating }) => {
+      const lines = [
+        `Сообщение со страницы «${prof.name || 'NFC-визитка'}» (что-то пошло не так):`,
+        message,
+        rating ? `Оценка: ${rating} из 5` : '',
+        contact ? `Контакт: ${contact}` : '',
+      ].filter(Boolean);
+      openExternal(`https://wa.me/${fbPhone}?text=${encodeURIComponent(lines.join('\n'))}`);
+    };
+    return out;
+  }
+  out.feedbackVia = 'db';
+  out.onFeedback = (payload) => sendFeedback(pageSlug, payload);
+  return out;
+}
+
 async function main() {
   let profile = null;
+  let pageSlug = '';
   let notFound = false;
   if (slug) {
     try {
       profile = await fetchPublicProfile(slug);
+      if (profile) pageSlug = slug;
     } catch (e) {
       console.error(e);
     }
@@ -29,11 +57,11 @@ async function main() {
   }
 
   if (notFound) {
-    render({ theme: 'bordo', newyear: true }, root, { ...opts, notFound: true });
+    render({ theme: 'bordo' }, root, { ...opts, notFound: true });
     document.title = 'Страница не найдена — NFC-визитка';
     return;
   }
-  render(profile, root, opts);
+  render(profile, root, { ...opts, ...feedbackOptions(profile, pageSlug) });
   if (profile.name) document.title = `${profile.name} — NFC-визитка`;
   const desc = document.querySelector('meta[name="description"]');
   if (desc && profile.subtitle) desc.setAttribute('content', `${profile.name}: ${profile.subtitle}`);

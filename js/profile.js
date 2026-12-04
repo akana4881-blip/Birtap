@@ -9,19 +9,26 @@ export const THEMES = {
   pearl:    { name: 'Жемчуг',  bg1: '#FBF6EE', bg2: '#E9DAC6', card1: '#5E1424', card2: '#2A0910', text: '#2A0910', muted: '#6E4E52', accent: '#8A2432', cardAccent: '#D8B57A', cardText: '#F6EAD9', light: true },
 };
 
+// kind: 'link' — кнопка-ссылка; 'reveal' — по нажатию показывает текст с кнопкой «Скопировать»
+// (для Wi-Fi всегда, для чаевых и Kaspi — если вписан не адрес, а номер).
 export const LINK_TYPES = {
-  whatsapp:  { label: 'WhatsApp',    placeholder: '+7 777 123 45 67' },
-  instagram: { label: 'Instagram',   placeholder: '@username или ссылка' },
-  telegram:  { label: 'Telegram',    placeholder: '@username или ссылка' },
-  '2gis':    { label: '2GIS',        placeholder: 'Ссылка на вашу точку в 2GIS' },
-  phone:     { label: 'Позвонить',   placeholder: '+7 777 123 45 67' },
-  tiktok:    { label: 'TikTok',      placeholder: '@username' },
-  youtube:   { label: 'YouTube',     placeholder: 'Ссылка на канал' },
-  email:     { label: 'Email',       placeholder: 'name@mail.kz' },
-  website:   { label: 'Сайт',        placeholder: 'example.kz' },
-  kaspi:     { label: 'Kaspi',       placeholder: 'Ссылка на оплату или магазин' },
-  maps:      { label: 'Google Maps', placeholder: 'Ссылка на карту' },
-  link:      { label: 'Ссылка',      placeholder: 'https://…' },
+  whatsapp:  { label: 'WhatsApp',      placeholder: '+7 777 123 45 67' },
+  instagram: { label: 'Instagram',     placeholder: '@username или ссылка' },
+  '2gis':    { label: '2GIS',          placeholder: 'Ссылка на вашу точку в 2GIS' },
+  telegram:  { label: 'Telegram',      placeholder: '@username или ссылка' },
+  phone:     { label: 'Позвонить',     placeholder: '+7 777 123 45 67' },
+  wifi:      { label: 'Wi-Fi',         placeholder: 'Пароль от Wi-Fi', ssidPlaceholder: 'Название сети' },
+  menu:      { label: 'Меню',          placeholder: 'Ссылка на меню (сайт, PDF, Google Диск)' },
+  tips:      { label: 'Чаевые',        placeholder: 'Ссылка на чаевые или номер для перевода', copy: true },
+  kaspi:     { label: 'Kaspi',         placeholder: 'Ссылка Kaspi или номер для перевода', copy: true },
+  booking:   { label: 'Онлайн-запись', placeholder: 'Ссылка на запись' },
+  price:     { label: 'Прайс-лист',    placeholder: 'Ссылка на прайс' },
+  website:   { label: 'Сайт',          placeholder: 'example.kz' },
+  tiktok:    { label: 'TikTok',        placeholder: '@username или ссылка' },
+  youtube:   { label: 'YouTube',       placeholder: 'Ссылка на канал' },
+  email:     { label: 'Email',         placeholder: 'name@mail.kz' },
+  maps:      { label: 'Google Maps',   placeholder: 'Ссылка на карту' },
+  link:      { label: 'Ссылка',        placeholder: 'https://…' },
 };
 
 const I = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -32,26 +39,56 @@ export const ICONS = {
   telegram: I('<path d="M20.5 4.5L3.5 11.2l5.6 2 2 5.8 3-3.7 4.4 3.2z"/><path d="M9.1 13.2l11.4-8.7"/>'),
   '2gis': I('<path d="M12 21s-6.5-5.8-6.5-11a6.5 6.5 0 0 1 13 0c0 5.2-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/>'),
   phone: I('<path d="M6 3.5h2.6l1.4 3.9-1.9 1.3a10.5 10.5 0 0 0 7.2 7.2l1.3-1.9 3.9 1.4V18a2 2 0 0 1-2 2A15.5 15.5 0 0 1 4 5.5a2 2 0 0 1 2-2z"/>'),
+  wifi: I('<path d="M2.5 9a14 14 0 0 1 19 0"/><path d="M5.6 12.3a9.5 9.5 0 0 1 12.8 0"/><path d="M8.7 15.5a5 5 0 0 1 6.6 0"/><circle cx="12" cy="19" r=".9" fill="currentColor"/>'),
+  menu: I('<path d="M7 3v18M4.5 3v5a2.5 2.5 0 0 0 5 0V3"/><path d="M17.5 21V3c-2.3 1.2-3.7 3.7-3.7 6.6V13h3.7"/>'),
+  tips: I('<circle cx="12" cy="12" r="8.5"/><path d="M12 7v10M14.7 9.2c-.5-.9-1.5-1.4-2.7-1.4-1.5 0-2.7.8-2.7 2s1.1 1.7 2.7 2 2.8.8 2.8 2.1-1.2 2.2-2.8 2.2c-1.2 0-2.3-.5-2.9-1.5"/>'),
+  kaspi: I('<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10.5h18M15 15h3"/>'),
+  booking: I('<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4M8.7 14.6l2.2 2 4.4-4.2"/>'),
+  price: I('<path d="M3.5 12.6V4.5a1 1 0 0 1 1-1h8.1l8 8a1.5 1.5 0 0 1 0 2.1l-7 7a1.5 1.5 0 0 1-2.1 0z"/><circle cx="8.2" cy="8.2" r="1.5"/>'),
   tiktok: I('<path d="M13.5 3.5v11a3.5 3.5 0 1 1-3.5-3.5"/><path d="M13.5 3.5c.4 2.5 2.3 4.4 5 4.6"/>'),
   youtube: I('<rect x="2.5" y="5.5" width="19" height="13" rx="4"/><path d="M10 9.3v5.4l4.6-2.7z"/>'),
   email: I('<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3.8 7l8.2 6 8.2-6"/>'),
   website: I('<circle cx="12" cy="12" r="8.5"/><ellipse cx="12" cy="12" rx="3.8" ry="8.5"/><path d="M3.5 12h17"/>'),
-  kaspi: I('<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10.5h18M15 15h3"/>'),
   maps: I('<path d="M9 4.5L3.5 6.7v12.8L9 17.3l6 2.2 5.5-2.2V4.5L15 6.7z"/><path d="M9 4.5v12.8M15 6.7v12.8"/>'),
   link: I('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 1 0-5.7-5.7l-1.1 1.1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 1 0 5.7 5.7l1.1-1.1"/>'),
-  contact: I('<circle cx="10" cy="8.5" r="3.5"/><path d="M3.5 19.5a6.5 6.5 0 0 1 13 0"/><path d="M19 8v6M16 11h6"/>'),
+  clock: I('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>'),
+  route: I('<path d="M6 18.5c3.5 0 2.5-6.5 6-6.5s2.5-6.5 6-6.5"/><circle cx="6" cy="18.5" r="2"/><circle cx="18" cy="5.5" r="2"/>'),
+  copy: I('<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>'),
+  check: I('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
+  chat: I('<path d="M4 5.5h16v11H9.5L4 20.5z"/><path d="M8.5 10h7M8.5 13h4"/>'),
   chev: I('<path d="M9.5 6l6 6-6 6"/>'),
+  down: I('<path d="M6 9.5l6 6 6-6"/>'),
 };
 
+const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.75 5.7 6.25.85-4.57 4.33 1.12 6.2L12 16.9l-5.55 2.98 1.12-6.2L3 9.35l6.25-.85z"/></svg>';
+
 export const NFC_SVG = '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" aria-hidden="true"><path d="M12 19.5a6 6 0 0 1 0 9"/><path d="M18.5 14a13.5 13.5 0 0 1 0 20"/><path d="M25 9a21 21 0 0 1 0 30"/><path d="M31.5 4.5a28 28 0 0 1 0 39"/></svg>';
+
+export const DAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+const DAYS_ACC = ['в понедельник', 'во вторник', 'в среду', 'в четверг', 'в пятницу', 'в субботу', 'в воскресенье'];
 
 /* ---------- данные ---------- */
 
 const clip = (s, n) => String(s ?? '').slice(0, n);
 export const validHex = (c) => (/^#[0-9a-f]{6}$/i.test(c || '') ? c : '');
+const validTime = (t) => (/^([01]\d|2[0-3]):[0-5]\d$/.test(t || '') ? t : '');
+
+export const SAMPLE_DAYS = () => [
+  { open: '09:00', close: '20:00', off: false },
+  { open: '09:00', close: '20:00', off: false },
+  { open: '09:00', close: '20:00', off: false },
+  { open: '09:00', close: '20:00', off: false },
+  { open: '09:00', close: '20:00', off: false },
+  { open: '10:00', close: '18:00', off: false },
+  { open: '10:00', close: '16:00', off: true },
+];
 
 export function normalizeProfile(p = {}) {
   const links = Array.isArray(p.links) ? p.links : [];
+  const place = p.place || {};
+  const days = Array.isArray(place.days) && place.days.length === 7 ? place.days : SAMPLE_DAYS();
+  const reviews = p.reviews || {};
+  const feedback = p.feedback || {};
   return {
     name: clip(p.name, 60),
     subtitle: clip(p.subtitle, 80),
@@ -60,13 +97,38 @@ export function normalizeProfile(p = {}) {
     theme: THEMES[p.theme] ? p.theme : 'bordo',
     accent: validHex(p.accent),
     font: p.font === 'modern' ? 'modern' : 'classic',
-    links: links.slice(0, 20).map((l, i) => ({
-      id: clip(l.id || `l${i}${Date.now().toString(36)}`, 24),
+    buttons: ['glass', 'outline', 'solid'].includes(p.buttons) ? p.buttons : 'glass',
+    shape: p.shape === 'pill' ? 'pill' : 'soft',
+    links: links.slice(0, 24).map((l, i) => ({
+      id: clip(l.id || `l${i}`, 24),
       type: LINK_TYPES[l.type] ? l.type : 'link',
       value: clip(l.value, 300),
+      ssid: clip(l.ssid, 64),
       label: clip(l.label, 40),
       on: l.on !== false,
     })),
+    place: {
+      on: place.on !== false,
+      address: clip(place.address, 160),
+      mapUrl: clip(place.mapUrl, 300),
+      allDay: Boolean(place.allDay),
+      note: clip(place.note, 120),
+      days: days.map((d) => ({
+        open: validTime(d && d.open) || '09:00',
+        close: validTime(d && d.close) || '18:00',
+        off: Boolean(d && d.off),
+      })),
+    },
+    reviews: {
+      on: reviews.on !== false,
+      title: clip(reviews.title, 60),
+      url: clip(reviews.url, 300),
+    },
+    feedback: {
+      on: feedback.on !== false,
+      mode: feedback.mode === 'whatsapp' ? 'whatsapp' : 'inbox',
+      phone: clip(feedback.phone, 20),
+    },
   };
 }
 
@@ -92,7 +154,7 @@ export function safeUrl(v) {
 }
 
 const digitsOf = (v) => String(v || '').replace(/\D/g, '');
-function phoneDigits(v) {
+export function phoneDigits(v) {
   let d = digitsOf(v);
   if (d.length === 11 && d.startsWith('8')) d = '7' + d.slice(1);
   if (d.length === 10) d = '7' + d;
@@ -103,10 +165,24 @@ export function formatPhone(v) {
   if (d.length === 11 && d.startsWith('7')) return `+7 ${d.slice(1, 4)} ${d.slice(4, 7)} ${d.slice(7, 9)} ${d.slice(9)}`;
   return d ? '+' + d : '';
 }
-const looksLikeUrl = (v) => /^https?:\/\//i.test(v) || /^[\w-]+(\.[\w-]+)+\//.test(v);
+export const looksLikeUrl = (v) => /^https?:\/\//i.test(String(v || '').trim()) || /^[\w-]+(\.[\w-]+)+\//.test(String(v || '').trim());
 function handleOf(v) {
   const m = String(v || '').trim().replace(/^@/, '');
   return /^[A-Za-z0-9._]{1,40}$/.test(m) ? m : '';
+}
+
+/** Как кнопка ведёт себя на странице: { kind: 'link', href } | { kind: 'reveal', ... } | null */
+export function linkAction(l) {
+  const v = String(l.value || '').trim();
+  if (l.type === 'wifi') {
+    return v || l.ssid ? { kind: 'reveal', wifi: true, ssid: String(l.ssid || '').trim(), text: v } : null;
+  }
+  if (!v) return null;
+  if (LINK_TYPES[l.type]?.copy && !looksLikeUrl(v) && !/^[\w-]+\.[a-z]{2,}$/i.test(v)) {
+    return { kind: 'reveal', text: v };
+  }
+  const href = buildHref(l.type, v);
+  return href ? { kind: 'link', href } : null;
 }
 
 export function buildHref(type, value) {
@@ -138,8 +214,10 @@ export function buildHref(type, value) {
   }
 }
 
-export function displayValue(type, value) {
+export function displayValue(type, value, ssid) {
   const v = String(value || '').trim();
+  if (type === 'wifi') return ssid ? `Сеть «${ssid}»` : 'Нажмите, чтобы увидеть пароль';
+  if (LINK_TYPES[type]?.copy && v && !looksLikeUrl(v) && !/^[\w-]+\.[a-z]{2,}$/i.test(v)) return 'Нажмите, чтобы увидеть номер';
   if (type === 'whatsapp' && !looksLikeUrl(v)) return formatPhone(v);
   if (type === 'phone') return formatPhone(v);
   if (type === 'email') return v;
@@ -152,6 +230,66 @@ export function displayValue(type, value) {
     if (first) return '@' + first.replace(/^@/, '');
   }
   return u.hostname.replace(/^www\./, '');
+}
+
+/** Ссылка на отзывы в 2GIS: своя, или собранная из ссылки на точку (…/firm/<id> → …/firm/<id>/tab/reviews). */
+export function reviewsUrl(prof) {
+  const own = safeUrl(prof.reviews.url);
+  if (own) return own;
+  const gis = prof.links.find((l) => l.on && l.type === '2gis' && safeUrl(l.value));
+  if (!gis) return '';
+  const href = safeUrl(gis.value);
+  const m = href.match(/^(https?:\/\/[^/]*2gis\.[a-z]+\/[^?#]*?\/firm\/\d+)/i);
+  return m ? `${m[1]}/tab/reviews` : href;
+}
+
+export function mapUrl(prof) {
+  const own = safeUrl(prof.place.mapUrl);
+  if (own) return own;
+  const gis = prof.links.find((l) => l.on && l.type === '2gis' && safeUrl(l.value));
+  if (gis && /\/firm\/\d+/.test(gis.value)) return safeUrl(gis.value);
+  const a = prof.place.address.trim();
+  return a ? `https://2gis.kz/search/${encodeURIComponent(a)}` : '';
+}
+
+/* ---------- график ---------- */
+
+const mins = (t) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+
+export function openStatus(place, now = new Date()) {
+  if (place.allDay) return { open: true, text: 'Открыто круглосуточно' };
+  const d = (now.getDay() + 6) % 7;
+  const cur = now.getHours() * 60 + now.getMinutes();
+  const day = place.days[d];
+  const prev = place.days[(d + 6) % 7];
+  if (!prev.off && mins(prev.close) <= mins(prev.open) && cur < mins(prev.close)) {
+    return { open: true, text: `Открыто до ${prev.close}` };
+  }
+  if (!day.off) {
+    const o = mins(day.open), c = mins(day.close);
+    const overnight = c <= o;
+    if ((overnight && cur >= o) || (!overnight && cur >= o && cur < c)) {
+      const soon = !overnight && c - cur <= 60;
+      return { open: true, soon, text: soon ? `Закроется в ${day.close}` : `Открыто до ${day.close}` };
+    }
+    if (cur < o) return { open: false, text: `Закрыто, откроется в ${day.open}` };
+  }
+  for (let i = 1; i <= 7; i++) {
+    const nd = place.days[(d + i) % 7];
+    if (!nd.off) return { open: false, text: `Закрыто, откроется ${i === 1 ? 'завтра' : DAYS_ACC[(d + i) % 7]} в ${nd.open}` };
+  }
+  return { open: false, text: 'Сейчас закрыто' };
+}
+
+function groupDays(place) {
+  const groups = [];
+  place.days.forEach((d, i) => {
+    const key = d.off ? 'off' : `${d.open}-${d.close}`;
+    const last = groups[groups.length - 1];
+    if (last && last.key === key) last.to = i;
+    else groups.push({ key, from: i, to: i, day: d });
+  });
+  return groups;
 }
 
 /* ---------- цвета ---------- */
@@ -207,35 +345,272 @@ function markup(html, cls) {
   return s;
 }
 
+/** Копирует сразу, прямо в обработчике нажатия: нужно, когда следом открывается другая вкладка. */
+export function copyNow(text) {
+  const t = document.createElement('textarea');
+  t.value = text;
+  t.setAttribute('readonly', '');
+  t.style.cssText = 'position:fixed;top:0;left:0;opacity:0;font-size:16px';
+  document.body.append(t);
+  t.select();
+  t.setSelectionRange(0, text.length);
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch { ok = false; }
+  t.remove();
+  if (!ok && navigator.clipboard) {
+    navigator.clipboard.writeText(text).catch(() => {});
+    ok = true;
+  }
+  return ok;
+}
+
+/** Открыть внешнюю ссылку в новой вкладке (если браузер не дал — в этой же). */
+export function openExternal(url) {
+  const w = window.open(url, '_blank');
+  if (w) { try { w.opener = null; } catch { /* другая вкладка */ } } else location.href = url;
+}
+
+export async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const t = document.createElement('textarea');
+    t.value = text;
+    t.setAttribute('readonly', '');
+    t.style.cssText = 'position:fixed;opacity:0;top:0;left:0';
+    document.body.append(t);
+    t.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch { ok = false; }
+    t.remove();
+    return ok;
+  }
+}
+
 const CARD_ARCS = '<svg viewBox="0 0 856 540" preserveAspectRatio="none" aria-hidden="true"><path d="M-10 160 C 150 125 290 60 410 -10"/><path d="M470 560 C 600 455 735 395 870 372"/></svg>';
 const PAGE_ARCS = '<svg viewBox="0 0 400 900" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><path d="M-30 250 C 110 205 250 100 330 -20"/><path d="M40 930 C 150 820 290 760 440 735"/></svg>';
 
-function vcard(prof, pageUrl) {
-  const esc = (s) => String(s).replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/([,;])/g, '\\$1');
-  const tel = prof.links.find((l) => l.on && (l.type === 'phone' || l.type === 'whatsapp') && phoneDigits(l.value));
-  const mail = prof.links.find((l) => l.on && l.type === 'email' && buildHref('email', l.value));
-  const rows = ['BEGIN:VCARD', 'VERSION:3.0', `FN:${esc(prof.name || 'Контакт')}`];
-  if (prof.subtitle) rows.push(`TITLE:${esc(prof.subtitle)}`);
-  if (tel) rows.push(`TEL;TYPE=CELL:+${phoneDigits(tel.value)}`);
-  if (mail) rows.push(`EMAIL:${esc(mail.value.trim())}`);
-  if (pageUrl) rows.push(`URL:${esc(pageUrl)}`);
-  if (prof.about) rows.push(`NOTE:${esc(prof.about)}`);
-  rows.push('END:VCARD');
-  return rows.join('\r\n');
+function copyRow(label, value, btnText) {
+  const btn = h('button', { class: 'bt-copy', type: 'button' }, markup(ICONS.copy, 'bt-copy-ico'), btnText);
+  btn.addEventListener('click', async () => {
+    const ok = await copyText(value);
+    btn.classList.add('is-done');
+    btn.lastChild.textContent = ok ? 'Скопировано' : 'Выделите и скопируйте';
+    setTimeout(() => { btn.classList.remove('is-done'); btn.lastChild.textContent = btnText; }, 1800);
+  });
+  return h('div', { class: 'bt-copy-row' },
+    h('div', { class: 'bt-copy-text' }, h('small', null, label), h('b', null, value)),
+    btn);
+}
+
+function linkItem(l, i, action) {
+  const label = l.label || LINK_TYPES[l.type].label;
+  const inner = [
+    h('span', { class: 'bt-ico' }, markup(ICONS[l.type] || ICONS.link)),
+    h('span', { class: 'bt-label' }, h('b', null, label), h('small', null, displayValue(l.type, l.value, l.ssid))),
+  ];
+  if (action.kind === 'link') {
+    const http = action.href.startsWith('http');
+    const a = h('a', { class: 'bt-link', href: action.href, target: http ? '_blank' : null, rel: http ? 'noopener noreferrer' : null },
+      ...inner, markup(ICONS.chev, 'bt-chev'));
+    a.style.setProperty('--i', i);
+    return a;
+  }
+  // Раскрывающаяся кнопка: Wi-Fi, номер для чаевых и т. п.
+  const panelId = `bt-reveal-${l.id}`;
+  const btn = h('button', { class: 'bt-link bt-link--reveal', type: 'button', 'aria-expanded': 'false', 'aria-controls': panelId },
+    ...inner, markup(ICONS.down, 'bt-chev'));
+  btn.style.setProperty('--i', i);
+  const rows = [];
+  if (action.wifi) {
+    if (action.ssid) rows.push(copyRow('Сеть', action.ssid, 'Скопировать'));
+    if (action.text) rows.push(copyRow('Пароль', action.text, 'Скопировать пароль'));
+  } else {
+    rows.push(copyRow(l.type === 'tips' ? 'Для перевода' : 'Номер', action.text, 'Скопировать'));
+  }
+  const panel = h('div', { class: 'bt-reveal', id: panelId }, h('div', { class: 'bt-reveal-inner' }, ...rows));
+  btn.addEventListener('click', () => {
+    const open = btn.getAttribute('aria-expanded') !== 'true';
+    btn.setAttribute('aria-expanded', String(open));
+    panel.classList.toggle('is-open', open);
+  });
+  const wrap = h('div', { class: 'bt-item' }, btn, panel);
+  return wrap;
+}
+
+function ratingBlock(prof, opts) {
+  const url = reviewsUrl(prof);
+  const labels = ['', 'Плохо', 'Так себе', 'Нормально', 'Хорошо', 'Отлично!'];
+  let rating = 0;
+
+  const caption = h('p', { class: 'bt-stars-caption', 'aria-live': 'polite' }, 'Нажмите на звезду');
+  const stars = h('div', { class: 'bt-stars', role: 'radiogroup', 'aria-label': 'Оценка от 1 до 5' });
+  const starBtns = [1, 2, 3, 4, 5].map((n) => {
+    const b = h('button', { class: 'bt-star', type: 'button', role: 'radio', 'aria-checked': 'false', 'aria-label': `${n} из 5`, tabindex: n === 1 ? '0' : '-1' }, markup(STAR));
+    b.style.setProperty('--n', n);
+    b.addEventListener('click', () => choose(n));
+    b.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight' || e.key === 'ArrowUp') { e.preventDefault(); choose(Math.min(5, (rating || 0) + 1)); starBtns[rating - 1].focus(); }
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') { e.preventDefault(); choose(Math.max(1, (rating || 2) - 1)); starBtns[rating - 1].focus(); }
+    });
+    stars.append(b);
+    return b;
+  });
+
+  const text = h('textarea', { class: 'bt-input', rows: '3', maxlength: '1000', placeholder: 'Пара слов о визите (необязательно). Мы скопируем текст — останется вставить его в 2GIS.', 'aria-label': 'Текст отзыва' });
+  const extra = h('div', { class: 'bt-rate-extra' }, h('div', { class: 'bt-rate-extra-inner' }, text));
+  const sendKids = [markup(ICONS['2gis'], 'bt-cta-ico'), url ? 'Отправить отзыв в 2GIS' : 'Отправить оценку'];
+  const send = url
+    ? h('a', { class: 'bt-cta bt-send', href: url, target: '_blank', rel: 'noopener noreferrer', 'aria-disabled': 'true' }, ...sendKids)
+    : h('button', { class: 'bt-cta bt-send', type: 'button', 'aria-disabled': 'true' }, ...sendKids);
+  const note = h('p', { class: 'bt-rate-note', 'aria-live': 'polite' });
+  const starWord = (n) => (n === 1 ? 'звезду' : n < 5 ? 'звезды' : 'звёзд');
+
+  function choose(n) {
+    rating = n;
+    starBtns.forEach((b, i) => {
+      b.classList.toggle('is-on', i < n);
+      b.setAttribute('aria-checked', String(i === n - 1));
+      b.tabIndex = i === n - 1 ? 0 : -1;
+    });
+    caption.textContent = labels[n];
+    send.setAttribute('aria-disabled', 'false');
+    extra.classList.add('is-open');
+    note.textContent = '';
+    if (fb) fb.classList.toggle('is-hint', n <= 3);
+  }
+
+  // Подсветка звёзд под курсором (на компьютере).
+  stars.addEventListener('pointerover', (e) => {
+    const b = e.target.closest('.bt-star');
+    if (!b || e.pointerType !== 'mouse') return;
+    const n = starBtns.indexOf(b) + 1;
+    starBtns.forEach((x, i) => x.classList.toggle('is-hover', i < n));
+  });
+  stars.addEventListener('pointerleave', () => starBtns.forEach((x) => x.classList.remove('is-hover')));
+
+  send.addEventListener('click', (e) => {
+    if (!rating) {
+      e.preventDefault();
+      note.textContent = 'Сначала выберите количество звёзд.';
+      starBtns[0].focus();
+      return;
+    }
+    if (opts.preview) {
+      e.preventDefault();
+      note.textContent = 'В предпросмотре оценка не отправляется.';
+      return;
+    }
+    const words = text.value.trim();
+    const copied = words ? copyNow(words) : false;
+    opts.onRate && opts.onRate(rating);
+    note.textContent = url
+      ? `Открываем отзывы в 2GIS. Отметьте там ${rating} ${starWord(rating)}${copied ? ', вставьте скопированный текст' : ''} и нажмите «Отправить». Спасибо!`
+      : 'Спасибо за оценку!';
+  });
+
+  const block = h('section', { class: 'bt-section bt-rate', 'aria-labelledby': 'bt-rate-title' },
+    h('h2', { class: 'bt-sec-title', id: 'bt-rate-title' }, prof.reviews.title || 'Оцените нас'),
+    stars, caption, extra, send, note);
+
+  let fb = null;
+  if (prof.feedback.on && (opts.onFeedback || opts.preview)) {
+    fb = feedbackBlock(prof, opts, () => rating);
+    block.append(fb);
+  }
+  return block;
+}
+
+function feedbackBlock(prof, opts, getRating) {
+  const msg = h('textarea', { class: 'bt-input', rows: '3', maxlength: '2000', placeholder: 'Расскажите, что случилось', 'aria-label': 'Что пошло не так', required: true });
+  const contact = h('input', { class: 'bt-input', type: 'text', maxlength: '120', placeholder: 'Ваш телефон (необязательно)', 'aria-label': 'Как с вами связаться', autocomplete: 'tel' });
+  const status = h('p', { class: 'bt-fb-status', 'aria-live': 'polite' });
+  const via = opts.preview ? prof.feedback.mode === 'whatsapp' : opts.feedbackVia === 'whatsapp';
+  const send = h('button', { class: 'bt-cta bt-cta--ghost', type: 'submit' }, markup(ICONS.chat, 'bt-cta-ico'), via ? 'Написать в WhatsApp' : 'Отправить сообщение');
+  const form = h('form', { class: 'bt-fb', novalidate: true },
+    h('h3', { class: 'bt-fb-title' }, 'Что-то пошло не так?'),
+    h('p', { class: 'bt-fb-lead' }, via
+      ? 'Напишите — сообщение уйдёт владельцу в WhatsApp, а не в публичные отзывы.'
+      : 'Напишите — сообщение получит только владелец, оно не попадёт в публичные отзывы.'),
+    msg, contact, send, status);
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const message = msg.value.trim();
+    if (!message) { status.textContent = 'Напишите пару слов о том, что случилось.'; status.className = 'bt-fb-status is-error'; msg.focus(); return; }
+    if (opts.preview) { status.textContent = 'В предпросмотре сообщение не отправляется.'; status.className = 'bt-fb-status'; return; }
+    send.disabled = true;
+    status.textContent = 'Отправляем…';
+    status.className = 'bt-fb-status';
+    try {
+      await opts.onFeedback({ message, contact: contact.value.trim(), rating: getRating() || null });
+      if (via) {
+        status.textContent = 'Открыли WhatsApp — нажмите там «Отправить».';
+        status.className = 'bt-fb-status is-ok';
+        send.disabled = false;
+      } else {
+        form.replaceChildren(h('div', { class: 'bt-fb-done' }, markup(ICONS.check, 'bt-fb-done-ico'),
+          h('p', null, 'Спасибо! Сообщение получено, мы разберёмся.')));
+      }
+    } catch (err) {
+      status.textContent = err.message || 'Не получилось отправить. Попробуйте ещё раз.';
+      status.className = 'bt-fb-status is-error';
+      send.disabled = false;
+    }
+  });
+  return form;
+}
+
+function placeBlock(prof) {
+  const p = prof.place;
+  const st = openStatus(p);
+  const route = mapUrl(prof);
+  const today = (new Date().getDay() + 6) % 7;
+  const block = h('section', { class: 'bt-section bt-place', 'aria-labelledby': 'bt-place-title' },
+    h('h2', { class: 'bt-sec-title', id: 'bt-place-title' }, 'Адрес и время работы'));
+
+  if (p.address) {
+    const row = h('div', { class: 'bt-place-row' },
+      markup(ICONS['2gis'], 'bt-place-ico'),
+      h('p', { class: 'bt-place-addr' }, p.address));
+    if (route) {
+      row.append(h('a', { class: 'bt-route', href: route, target: '_blank', rel: 'noopener noreferrer' }, markup(ICONS.route, 'bt-route-ico'), 'Маршрут'));
+    }
+    block.append(row);
+  }
+
+  const hours = h('div', { class: 'bt-hours' },
+    h('p', { class: `bt-status ${st.open ? (st.soon ? 'is-soon' : 'is-open') : 'is-closed'}` },
+      h('span', { class: 'bt-status-dot', 'aria-hidden': 'true' }), st.text));
+  if (!p.allDay) {
+    const list = h('dl', { class: 'bt-week' });
+    for (const g of groupDays(p)) {
+      const isToday = today >= g.from && today <= g.to;
+      const days = g.from === g.to ? DAYS[g.from] : `${DAYS[g.from]}–${DAYS[g.to]}`;
+      list.append(h('div', { class: 'bt-week-row' + (isToday ? ' is-today' : '') },
+        h('dt', null, days, isToday ? h('span', { class: 'bt-today' }, 'сегодня') : null),
+        h('dd', null, g.day.off ? 'Выходной' : `${g.day.open}–${g.day.close}`)));
+    }
+    hours.append(list);
+  }
+  if (p.note) hours.append(h('p', { class: 'bt-hours-note' }, p.note));
+  block.append(hours);
+  return block;
 }
 
 /**
- * Рисует страницу-визитку в root. Возвращает функцию остановки анимаций.
- * opts: { animate, preview, sellerPhone, sellerBrand, cabinetUrl, pageUrl, notFound }
+ * Рисует страницу-визитку в root. Возвращает функцию очистки.
+ * opts: { animate, preview, sellerPhone, sellerBrand, cabinetUrl, notFound,
+ *         onRate(stars), onFeedback({message, contact, rating}), feedbackVia: 'db' | 'whatsapp' }
  */
 export function render(raw, root, opts = {}) {
   const prof = normalizeProfile(raw);
   const t = THEMES[prof.theme];
-  const cleanups = [];
 
   root.className = [
     'bt', t.light && 'bt--light', opts.animate === false && 'bt--still',
     prof.font === 'modern' && 'bt--modern', opts.preview && 'bt--preview',
+    `bt--btn-${prof.buttons}`, prof.shape === 'pill' && 'bt--pill',
   ].filter(Boolean).join(' ');
   root.removeAttribute('style');
   for (const [k, v] of Object.entries(themeVars(prof))) root.style.setProperty(k, v);
@@ -265,8 +640,7 @@ export function render(raw, root, opts = {}) {
     ),
     h('span', { class: 'bt-card-sheen', 'aria-hidden': 'true' }),
   );
-  const holder = h('div', { class: 'bt-card-holder' }, card);
-  wrap.append(holder);
+  wrap.append(h('div', { class: 'bt-card-holder' }, card));
 
   if (!opts.preview && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     const move = (e) => {
@@ -286,56 +660,38 @@ export function render(raw, root, opts = {}) {
     });
   }
 
-  if (prof.about && !opts.notFound) wrap.append(h('p', { class: 'bt-about' }, prof.about));
+  if (opts.notFound) {
+    wrap.append(h('p', { class: 'bt-about' }, 'Такой страницы нет или её адрес изменился.'));
+  } else {
+    if (prof.about) wrap.append(h('p', { class: 'bt-about' }, prof.about));
 
-  /* Кнопки */
-  if (!opts.notFound) {
-    const links = prof.links
+    /* Кнопки */
+    const items = prof.links
       .filter((l) => l.on)
-      .map((l) => ({ ...l, href: buildHref(l.type, l.value) }))
-      .filter((l) => l.href);
-    const list = h('nav', { class: 'bt-links', 'aria-label': 'Контакты' });
-    links.forEach((l, i) => {
-      const http = l.href.startsWith('http');
-      const a = h('a', { class: 'bt-link', href: l.href, target: http ? '_blank' : null, rel: http ? 'noopener noreferrer' : null },
-        h('span', { class: 'bt-ico' }, markup(ICONS[l.type] || ICONS.link)),
-        h('span', { class: 'bt-label' },
-          h('b', null, l.label || LINK_TYPES[l.type].label),
-          h('small', null, displayValue(l.type, l.value)),
-        ),
-        markup(ICONS.chev, 'bt-chev'),
-      );
-      a.style.setProperty('--i', i);
-      list.append(a);
-    });
-    if (!links.length && opts.preview) {
+      .map((l) => ({ l, action: linkAction(l) }))
+      .filter((x) => x.action);
+    const list = h('nav', { class: 'bt-links', 'aria-label': 'Контакты и ссылки' });
+    items.forEach(({ l, action }, i) => list.append(linkItem(l, i, action)));
+    if (!items.length && opts.preview) {
       list.append(h('p', { class: 'bt-empty' }, 'Добавьте кнопки в редакторе — они появятся здесь.'));
     }
     wrap.append(list);
 
-    const canSave = links.some((l) => ['phone', 'whatsapp', 'email'].includes(l.type));
-    if (canSave) {
-      const save = h('button', { class: 'bt-save', type: 'button' }, markup(ICONS.contact, 'bt-save-ico'), 'Сохранить контакт');
-      save.style.setProperty('--i', links.length);
-      save.addEventListener('click', () => {
-        const blob = new Blob([vcard(prof, opts.pageUrl || location.href)], { type: 'text/vcard;charset=utf-8' });
-        const url = URL.createObjectURL(blob);
-        const a = h('a', { href: url, download: `${(prof.name || 'contact').replace(/[^\p{L}\p{N}]+/gu, '_')}.vcf` });
-        document.body.append(a); a.click(); a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 4000);
-      });
-      wrap.append(save);
+    /* Оценка и «что-то пошло не так» */
+    if (prof.reviews.on) wrap.append(ratingBlock(prof, opts));
+
+    /* Адрес и график */
+    if (prof.place.on && (prof.place.address || prof.place.days.some((d) => !d.off) || prof.place.allDay)) {
+      wrap.append(placeBlock(prof));
     }
   }
 
   /* «Хотите такую же визитку?» */
-  const end = h('section', { class: 'bt-end' });
-
   const phone = phoneDigits(opts.sellerPhone || '');
   if (phone) {
     const who = prof.name && !opts.notFound ? ` как у ${prof.name}` : '';
     const msg = encodeURIComponent(`Здравствуйте! Хочу NFC-визитку${who}.`);
-    end.append(h('div', { class: 'bt-promo' },
+    wrap.append(h('section', { class: 'bt-end' }, h('div', { class: 'bt-promo' },
       h('h2', { class: 'bt-promo-title' }, 'Хотите такую же визитку?'),
       h('p', { class: 'bt-promo-text' }, 'Карта с NFC-чипом и своей страницей: приложили телефон — и клиент уже у вас в WhatsApp.'),
       h('div', { class: 'bt-promo-actions' },
@@ -344,15 +700,13 @@ export function render(raw, root, opts = {}) {
         h('a', { class: 'bt-cta bt-cta--ghost', href: `tel:+${phone}` },
           markup(ICONS.phone, 'bt-cta-ico'), formatPhone(phone)),
       ),
-    ));
+    )));
   }
-  if (end.childElementCount) wrap.append(end);
 
-  const foot = h('footer', { class: 'bt-foot' },
+  wrap.append(h('footer', { class: 'bt-foot' },
     h('span', null, `NFC-визитка ${opts.sellerBrand || 'BIRTAP'}`),
     opts.cabinetUrl ? h('a', { href: opts.cabinetUrl }, 'Изменить страницу') : null,
-  );
-  wrap.append(foot);
+  ));
 
-  return () => cleanups.forEach((fn) => fn());
+  return () => {};
 }
