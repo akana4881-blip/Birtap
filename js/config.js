@@ -98,7 +98,7 @@ export const CONFIG = {
   // Пока здесь нет настоящих значений, кабинет работает только как демо
   // в одном браузере. SUPABASE_URL — это Project URL из Supabase (Connect).
   // ─────────────────────────────────────────────────────────────
-  SUPABASE_URL: 'https://abcd1234.supabase.co',
+  SUPABASE_URL: 'https://vmeodjjgsnaglwejtymr.supabase.co',
   SUPABASE_ANON_KEY: 'sb_publishable_1M-Wnwqpui7aMYM0fg-AvQ_JefJAZ8t',
 
   // Если заведёте свою страницу в кабинете (например, с адресом birtap),
