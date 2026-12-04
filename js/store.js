@@ -20,17 +20,17 @@ export async function fetchPublicProfile(slug) {
   }
   const url = `${CONFIG.SUPABASE_URL.replace(/\/$/, '')}/rest/v1/profiles?slug=eq.${encodeURIComponent(slug)}&select=data`;
   const res = await fetch(url, {
-    headers: { apikey: CONFIG.SUPABASE_ANON_KEY, Authorization: `Bearer ${CONFIG.SUPABASE_ANON_KEY}` },
+    headers: { apikey: CONFIG.SUPABASE_ANON_KEY },
   });
   if (!res.ok) throw new Error(`Supabase ответил ${res.status}`);
   const rows = await res.json();
   return rows[0] ? rows[0].data : null;
 }
 
+// Публичным запросам хватает заголовка apikey: так работают и старые ключи anon (eyJ…), и новые publishable (sb_publishable_…).
 const apiBase = () => CONFIG.SUPABASE_URL.replace(/\/$/, '') + '/rest/v1';
 const anonHeaders = () => ({
   apikey: CONFIG.SUPABASE_ANON_KEY,
-  Authorization: `Bearer ${CONFIG.SUPABASE_ANON_KEY}`,
   'Content-Type': 'application/json',
   Prefer: 'return=minimal',
 });
