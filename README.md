@@ -110,6 +110,11 @@
    insert into public.admins (user_id) select id from auth.users where email = 'ваш@email.kz' on conflict do nothing;
    ```
    Выйдите из кабинета и войдите снова: вверху появится «· администратор», а вместо одной визитки — список «Мои клиенты».
+   Если «· администратор» не появилось, проверьте, кто записан администратором (запрос покажет email):
+   ```sql
+   select u.email from public.admins a join auth.users u on u.id = a.user_id;
+   ```
+   Пусто — значит, строку выше запустили до регистрации или с другим email: зарегистрируйтесь и запустите её ещё раз.
 
 > Если хотите, чтобы регистрировались не все подряд, а только ваши клиенты, выключите **Allow new users to sign up** (Authentication → Sign In / Providers). Тогда аккаунты создаёте вы сами: **Authentication** → **Users** → **Add user**, и передаёте клиенту email и пароль.
 

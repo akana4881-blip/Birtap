@@ -215,8 +215,8 @@ async function enter(session) {
     return;
   }
   $('#account-email').textContent = (session?.user?.email || me.email || '') + (me.admin && !store.demo ? ' · администратор' : '');
-  if (pages.length === 0) return openNew();
   if (me.admin || pages.length > 1) return showPages();
+  if (pages.length === 0) return openNew();
   return openPage(pages[0].id);
 }
 
