@@ -33,6 +33,36 @@
   padding: max(28px, env(safe-area-inset-top)) 20px 0;
 }
 
+/* ---------- язык ---------- */
+
+.bt-top { display: flex; justify-content: flex-end; margin: -14px 0 14px; }
+.bt-lang {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 99px;
+  border: 1px solid var(--line-soft);
+  background: var(--plate);
+}
+.bt-lang-btn {
+  appearance: none;
+  min-width: 46px;
+  min-height: 32px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 99px;
+  background: transparent;
+  color: var(--muted);
+  font: 700 11.5px/1 inherit;
+  font-family: inherit;
+  letter-spacing: .08em;
+  cursor: pointer;
+  transition: background-color .2s, color .2s;
+}
+.bt-lang-btn:hover { color: var(--text); }
+.bt-lang-btn[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+.bt-lang-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
 /* ---------- карта ---------- */
 
 .bt-card-holder {

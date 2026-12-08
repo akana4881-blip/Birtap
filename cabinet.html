@@ -113,14 +113,22 @@
       </div>
 
       <nav class="cb-nav" aria-label="Разделы кабинета">
+        <a href="#s-stats" id="nav-stats">Статистика</a>
         <a href="#s-profile">Профиль</a>
         <a href="#s-links">Кнопки</a>
         <a href="#s-style">Оформление</a>
+        <a href="#s-lang">Қазақша</a>
         <a href="#s-place">Адрес и график</a>
         <a href="#s-reviews">Оценка</a>
         <a href="#s-inbox">Обращения <b class="cb-badge" id="inbox-badge" hidden></b></a>
         <a href="#s-nfc">NFC</a>
       </nav>
+
+      <section class="cb-panel" id="s-template" aria-labelledby="h-template" hidden>
+        <h2 id="h-template">С чего начать</h2>
+        <p class="cb-hint">Выберите вид бизнеса — нужные кнопки, разделы и оформление появятся сами. Останется вписать свои ссылки и номера. Всё можно поменять.</p>
+        <div class="cb-templates" id="templates" role="group" aria-label="Шаблон визитки"></div>
+      </section>
 
       <section class="cb-panel" id="s-address" aria-labelledby="h-address">
         <h2 id="h-address">Адрес страницы</h2>
@@ -156,6 +164,14 @@
           <p>Можно никому не давать доступ и вести визитку самим.</p>
         </details>
         <button class="cb-btn cb-btn--quiet is-danger cb-delete" type="button" id="page-delete">Удалить визитку</button>
+      </section>
+
+      <section class="cb-panel" id="s-stats" aria-labelledby="h-stats" hidden>
+        <div class="cb-panel-head">
+          <h2 id="h-stats">Статистика</h2>
+          <button class="cb-btn cb-btn--quiet" type="button" id="stats-refresh">Обновить</button>
+        </div>
+        <div class="cb-visits" id="visits"></div>
       </section>
 
       <section class="cb-panel" id="s-profile" aria-labelledby="h-profile">
@@ -227,6 +243,44 @@
             <label><input type="radio" name="shape" value="soft"><span>Скруглённые</span></label>
             <label><input type="radio" name="shape" value="pill"><span>Овальные</span></label>
           </fieldset>
+        </div>
+      </section>
+
+      <section class="cb-panel" id="s-lang" aria-labelledby="h-lang">
+        <div class="cb-panel-head">
+          <h2 id="h-lang">Казахский язык</h2>
+          <label class="cb-switch"><input type="checkbox" id="lang-on"><span>РУС / ҚАЗ</span></label>
+        </div>
+        <p class="cb-hint" id="lang-hint"></p>
+        <fieldset class="cb-field cb-seg" id="lang-default">
+          <legend>Язык, на котором визитка открывается</legend>
+          <label><input type="radio" name="lang-default" value="ru"><span>Русский</span></label>
+          <label><input type="radio" name="lang-default" value="kk"><span>Қазақша</span></label>
+        </fieldset>
+        <div class="cb-subpanel cb-kk">
+          <h3>Ваши тексты на казахском</h3>
+          <p class="cb-hint">Кнопки, график работы, оценка и форма «Что-то пошло не так?» переводятся сами. Свои тексты впишите здесь. Пустое поле покажется на русском.</p>
+          <label class="cb-field">
+            <span>Кто вы</span>
+            <input type="text" data-kk="subtitle" maxlength="80" lang="kk">
+          </label>
+          <label class="cb-field">
+            <span>Пара слов о себе</span>
+            <textarea data-kk="about" maxlength="240" rows="3" lang="kk"></textarea>
+          </label>
+          <label class="cb-field">
+            <span>Адрес</span>
+            <input type="text" data-kk="address" maxlength="160" lang="kk">
+          </label>
+          <label class="cb-field">
+            <span>Примечание к графику</span>
+            <input type="text" data-kk="note" maxlength="120" lang="kk">
+          </label>
+          <label class="cb-field">
+            <span>Заголовок оценки</span>
+            <input type="text" data-kk="reviewsTitle" maxlength="60" lang="kk" placeholder="Бізді бағалаңыз">
+          </label>
+          <div class="cb-kk-labels" id="kk-labels"></div>
         </div>
       </section>
 

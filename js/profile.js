@@ -1,6 +1,8 @@
 // Отрисовка страницы-визитки. Используется и на публичной странице, и в предпросмотре кабинета.
 // Всё, что вводит клиент, попадает в страницу только через textContent и проверенные ссылки.
 
+import { tr, LANGS, LANG_NAMES, LANG_SHORT } from './i18n.js';
+
 export const THEMES = {
   bordo:    { name: 'Бордо',   bg1: '#4A0F1B', bg2: '#16040A', card1: '#5E1424', card2: '#2A0910', text: '#F6EAD9', muted: '#CDB59E', accent: '#D8B57A' },
   graphite: { name: 'Графит',  bg1: '#2B2E35', bg2: '#0C0D10', card1: '#3A3E47', card2: '#15171B', text: '#EEF0F3', muted: '#A6ACB7', accent: '#D3D8E0' },
@@ -16,19 +18,25 @@ export const LINK_TYPES = {
   instagram: { label: 'Instagram',     placeholder: '@username или ссылка' },
   '2gis':    { label: '2GIS',          placeholder: 'Ссылка на вашу точку в 2GIS' },
   telegram:  { label: 'Telegram',      placeholder: '@username или ссылка' },
-  phone:     { label: 'Позвонить',     placeholder: '+7 777 123 45 67' },
+  phone:     { label: 'Позвонить',     kk: 'Қоңырау шалу', placeholder: '+7 777 123 45 67' },
   wifi:      { label: 'Wi-Fi',         placeholder: 'Пароль от Wi-Fi', ssidPlaceholder: 'Название сети' },
-  menu:      { label: 'Меню',          placeholder: 'Ссылка на меню (сайт, PDF, Google Диск)' },
-  tips:      { label: 'Чаевые',        placeholder: 'Ссылка на чаевые или номер для перевода', copy: true },
+  menu:      { label: 'Меню',          kk: 'Мәзір', placeholder: 'Ссылка на меню (сайт, PDF, Google Диск)' },
+  tips:      { label: 'Чаевые',        kk: 'Шайпұл', placeholder: 'Ссылка на чаевые или номер для перевода', copy: true },
   kaspi:     { label: 'Kaspi',         placeholder: 'Ссылка Kaspi или номер для перевода', copy: true },
-  booking:   { label: 'Онлайн-запись', placeholder: 'Ссылка на запись' },
-  price:     { label: 'Прайс-лист',    placeholder: 'Ссылка на прайс' },
+  booking:   { label: 'Онлайн-запись', kk: 'Онлайн жазылу', placeholder: 'Ссылка на запись' },
+  price:     { label: 'Прайс-лист',    kk: 'Баға тізімі', placeholder: 'Ссылка на прайс' },
   website:   { label: 'Сайт',          placeholder: 'example.kz' },
   tiktok:    { label: 'TikTok',        placeholder: '@username или ссылка' },
   youtube:   { label: 'YouTube',       placeholder: 'Ссылка на канал' },
   email:     { label: 'Email',         placeholder: 'name@mail.kz' },
   maps:      { label: 'Google Maps',   placeholder: 'Ссылка на карту' },
-  link:      { label: 'Ссылка',        placeholder: 'https://…' },
+  link:      { label: 'Ссылка',        kk: 'Сілтеме', placeholder: 'https://…' },
+};
+
+/** Стандартная надпись кнопки на нужном языке. */
+export const typeLabel = (type, lang = 'ru') => {
+  const t = LINK_TYPES[type] || LINK_TYPES.link;
+  return (lang === 'kk' && t.kk) || t.label;
 };
 
 const I = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -64,8 +72,7 @@ const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.75 
 
 export const NFC_SVG = '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" aria-hidden="true"><path d="M12 19.5a6 6 0 0 1 0 9"/><path d="M18.5 14a13.5 13.5 0 0 1 0 20"/><path d="M25 9a21 21 0 0 1 0 30"/><path d="M31.5 4.5a28 28 0 0 1 0 39"/></svg>';
 
-export const DAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
-const DAYS_ACC = ['в понедельник', 'во вторник', 'в среду', 'в четверг', 'в пятницу', 'в субботу', 'в воскресенье'];
+export const DAYS = tr('ru')('days');
 
 /* ---------- данные ---------- */
 
@@ -89,6 +96,9 @@ export function normalizeProfile(p = {}) {
   const days = Array.isArray(place.days) && place.days.length === 7 ? place.days : SAMPLE_DAYS();
   const reviews = p.reviews || {};
   const feedback = p.feedback || {};
+  const kk = p.kk || {};
+  const lang = p.lang || {};
+  const ids = new Set();
   return {
     name: clip(p.name, 60),
     subtitle: clip(p.subtitle, 80),
@@ -99,14 +109,19 @@ export function normalizeProfile(p = {}) {
     font: p.font === 'modern' ? 'modern' : 'classic',
     buttons: ['glass', 'outline', 'solid'].includes(p.buttons) ? p.buttons : 'glass',
     shape: p.shape === 'pill' ? 'pill' : 'soft',
-    links: links.slice(0, 24).map((l, i) => ({
-      id: clip(l.id || `l${i}`, 24),
-      type: LINK_TYPES[l.type] ? l.type : 'link',
-      value: clip(l.value, 300),
-      ssid: clip(l.ssid, 64),
-      label: clip(l.label, 40),
-      on: l.on !== false,
-    })),
+    links: links.slice(0, 24).map((l, i) => {
+      let id = clip(l.id || `l${i}`, 24);
+      if (ids.has(id)) id = `${id.slice(0, 20)}-${i}`;
+      ids.add(id);
+      return {
+        id,
+        type: LINK_TYPES[l.type] ? l.type : 'link',
+        value: clip(l.value, 300),
+        ssid: clip(l.ssid, 64),
+        label: clip(l.label, 40),
+        on: l.on !== false,
+      };
+    }),
     place: {
       on: place.on !== false,
       address: clip(place.address, 160),
@@ -129,8 +144,26 @@ export function normalizeProfile(p = {}) {
       mode: feedback.mode === 'whatsapp' ? 'whatsapp' : 'inbox',
       phone: clip(feedback.phone, 20),
     },
+    // Переключатель РУС / ҚАЗ и тексты клиента на казахском (пустое — показываем русский).
+    lang: {
+      on: lang.on !== false,
+      default: lang.default === 'kk' ? 'kk' : 'ru',
+    },
+    kk: {
+      subtitle: clip(kk.subtitle, 80),
+      about: clip(kk.about, 240),
+      address: clip(kk.address, 160),
+      note: clip(kk.note, 120),
+      reviewsTitle: clip(kk.reviewsTitle, 60),
+      labels: Object.fromEntries(Object.entries(kk.labels && typeof kk.labels === 'object' ? kk.labels : {})
+        .filter(([id, v]) => ids.has(id) && String(v || '').trim())
+        .map(([id, v]) => [id, clip(v, 40)])),
+    },
   };
 }
+
+/** Текст клиента на языке страницы: казахский вариант, если он заполнен. */
+const local = (prof, lang, key, ru) => (lang === 'kk' && prof.kk[key].trim()) || ru;
 
 export function safeImage(url) {
   const v = String(url || '').trim();
@@ -214,10 +247,11 @@ export function buildHref(type, value) {
   }
 }
 
-export function displayValue(type, value, ssid) {
+export function displayValue(type, value, ssid, lang = 'ru') {
   const v = String(value || '').trim();
-  if (type === 'wifi') return ssid ? `Сеть «${ssid}»` : 'Нажмите, чтобы увидеть пароль';
-  if (LINK_TYPES[type]?.copy && v && !looksLikeUrl(v) && !/^[\w-]+\.[a-z]{2,}$/i.test(v)) return 'Нажмите, чтобы увидеть номер';
+  const t = tr(lang);
+  if (type === 'wifi') return ssid ? t('wifiNet', ssid) : t('wifiTap');
+  if (LINK_TYPES[type]?.copy && v && !looksLikeUrl(v) && !/^[\w-]+\.[a-z]{2,}$/i.test(v)) return t('numberTap');
   if (type === 'whatsapp' && !looksLikeUrl(v)) return formatPhone(v);
   if (type === 'phone') return formatPhone(v);
   if (type === 'email') return v;
@@ -256,29 +290,30 @@ export function mapUrl(prof) {
 
 const mins = (t) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
 
-export function openStatus(place, now = new Date()) {
-  if (place.allDay) return { open: true, text: 'Открыто круглосуточно' };
+export function openStatus(place, now = new Date(), lang = 'ru') {
+  const t = tr(lang);
+  if (place.allDay) return { open: true, text: t('open24') };
   const d = (now.getDay() + 6) % 7;
   const cur = now.getHours() * 60 + now.getMinutes();
   const day = place.days[d];
   const prev = place.days[(d + 6) % 7];
   if (!prev.off && mins(prev.close) <= mins(prev.open) && cur < mins(prev.close)) {
-    return { open: true, text: `Открыто до ${prev.close}` };
+    return { open: true, text: t('openUntil', prev.close) };
   }
   if (!day.off) {
     const o = mins(day.open), c = mins(day.close);
     const overnight = c <= o;
     if ((overnight && cur >= o) || (!overnight && cur >= o && cur < c)) {
       const soon = !overnight && c - cur <= 60;
-      return { open: true, soon, text: soon ? `Закроется в ${day.close}` : `Открыто до ${day.close}` };
+      return { open: true, soon, text: soon ? t('closesAt', day.close) : t('openUntil', day.close) };
     }
-    if (cur < o) return { open: false, text: `Закрыто, откроется в ${day.open}` };
+    if (cur < o) return { open: false, text: t('opensAt', day.open) };
   }
   for (let i = 1; i <= 7; i++) {
     const nd = place.days[(d + i) % 7];
-    if (!nd.off) return { open: false, text: `Закрыто, откроется ${i === 1 ? 'завтра' : DAYS_ACC[(d + i) % 7]} в ${nd.open}` };
+    if (!nd.off) return { open: false, text: i === 1 ? t('opensTomorrow', nd.open) : t('opensOn', (d + i) % 7, nd.open) };
   }
-  return { open: false, text: 'Сейчас закрыто' };
+  return { open: false, text: t('closedNow') };
 }
 
 function groupDays(place) {
@@ -391,12 +426,12 @@ export async function copyText(text) {
 const CARD_ARCS = '<svg viewBox="0 0 856 540" preserveAspectRatio="none" aria-hidden="true"><path d="M-10 160 C 150 125 290 60 410 -10"/><path d="M470 560 C 600 455 735 395 870 372"/></svg>';
 const PAGE_ARCS = '<svg viewBox="0 0 400 900" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><path d="M-30 250 C 110 205 250 100 330 -20"/><path d="M40 930 C 150 820 290 760 440 735"/></svg>';
 
-function copyRow(label, value, btnText) {
+function copyRow(label, value, btnText, t) {
   const btn = h('button', { class: 'bt-copy', type: 'button' }, markup(ICONS.copy, 'bt-copy-ico'), btnText);
   btn.addEventListener('click', async () => {
     const ok = await copyText(value);
     btn.classList.add('is-done');
-    btn.lastChild.textContent = ok ? 'Скопировано' : 'Выделите и скопируйте';
+    btn.lastChild.textContent = ok ? t('copied') : t('copyManual');
     setTimeout(() => { btn.classList.remove('is-done'); btn.lastChild.textContent = btnText; }, 1800);
   });
   return h('div', { class: 'bt-copy-row' },
@@ -404,15 +439,21 @@ function copyRow(label, value, btnText) {
     btn);
 }
 
-function linkItem(l, i, action) {
-  const label = l.label || LINK_TYPES[l.type].label;
+/** Надпись кнопки: своя (на казахском — если клиент её перевёл) или стандартная. */
+export function linkLabel(prof, l, lang = 'ru') {
+  if (lang === 'kk' && prof.kk.labels[l.id]) return prof.kk.labels[l.id];
+  return l.label || typeLabel(l.type, lang);
+}
+
+function linkItem(l, i, action, ctx) {
+  const { t, lang, prof, track } = ctx;
   const inner = [
     h('span', { class: 'bt-ico' }, markup(ICONS[l.type] || ICONS.link)),
-    h('span', { class: 'bt-label' }, h('b', null, label), h('small', null, displayValue(l.type, l.value, l.ssid))),
+    h('span', { class: 'bt-label' }, h('b', null, linkLabel(prof, l, lang)), h('small', null, displayValue(l.type, l.value, l.ssid, lang))),
   ];
   if (action.kind === 'link') {
     const http = action.href.startsWith('http');
-    const a = h('a', { class: 'bt-link', href: action.href, target: http ? '_blank' : null, rel: http ? 'noopener noreferrer' : null },
+    const a = h('a', { class: 'bt-link', href: action.href, target: http ? '_blank' : null, rel: http ? 'noopener noreferrer' : null, onclick: () => track(l.type) },
       ...inner, markup(ICONS.chev, 'bt-chev'));
     a.style.setProperty('--i', i);
     return a;
@@ -424,30 +465,31 @@ function linkItem(l, i, action) {
   btn.style.setProperty('--i', i);
   const rows = [];
   if (action.wifi) {
-    if (action.ssid) rows.push(copyRow('Сеть', action.ssid, 'Скопировать'));
-    if (action.text) rows.push(copyRow('Пароль', action.text, 'Скопировать пароль'));
+    if (action.ssid) rows.push(copyRow(t('net'), action.ssid, t('copy'), t));
+    if (action.text) rows.push(copyRow(t('password'), action.text, t('copyPassword'), t));
   } else {
-    rows.push(copyRow(l.type === 'tips' ? 'Для перевода' : 'Номер', action.text, 'Скопировать'));
+    rows.push(copyRow(l.type === 'tips' ? t('forTransfer') : t('number'), action.text, t('copy'), t));
   }
   const panel = h('div', { class: 'bt-reveal', id: panelId }, h('div', { class: 'bt-reveal-inner' }, ...rows));
   btn.addEventListener('click', () => {
     const open = btn.getAttribute('aria-expanded') !== 'true';
     btn.setAttribute('aria-expanded', String(open));
     panel.classList.toggle('is-open', open);
+    if (open) track(l.type);
   });
-  const wrap = h('div', { class: 'bt-item' }, btn, panel);
-  return wrap;
+  return h('div', { class: 'bt-item' }, btn, panel);
 }
 
-function ratingBlock(prof, opts) {
+function ratingBlock(prof, opts, ctx) {
+  const { t, lang, track } = ctx;
   const url = reviewsUrl(prof);
-  const labels = ['', 'Плохо', 'Так себе', 'Нормально', 'Хорошо', 'Отлично!'];
+  const labels = t('rateLabels');
   let rating = 0;
 
-  const caption = h('p', { class: 'bt-stars-caption', 'aria-live': 'polite' }, 'Нажмите на звезду');
-  const stars = h('div', { class: 'bt-stars', role: 'radiogroup', 'aria-label': 'Оценка от 1 до 5' });
+  const caption = h('p', { class: 'bt-stars-caption', 'aria-live': 'polite' }, t('tapStar'));
+  const stars = h('div', { class: 'bt-stars', role: 'radiogroup', 'aria-label': t('rateAria') });
   const starBtns = [1, 2, 3, 4, 5].map((n) => {
-    const b = h('button', { class: 'bt-star', type: 'button', role: 'radio', 'aria-checked': 'false', 'aria-label': `${n} из 5`, tabindex: n === 1 ? '0' : '-1' }, markup(STAR));
+    const b = h('button', { class: 'bt-star', type: 'button', role: 'radio', 'aria-checked': 'false', 'aria-label': t('starAria', n), tabindex: n === 1 ? '0' : '-1' }, markup(STAR));
     b.style.setProperty('--n', n);
     b.addEventListener('click', () => choose(n));
     b.addEventListener('keydown', (e) => {
@@ -458,14 +500,13 @@ function ratingBlock(prof, opts) {
     return b;
   });
 
-  const text = h('textarea', { class: 'bt-input', rows: '3', maxlength: '1000', placeholder: 'Пара слов о визите (необязательно). Мы скопируем текст — останется вставить его в 2GIS.', 'aria-label': 'Текст отзыва' });
+  const text = h('textarea', { class: 'bt-input', rows: '3', maxlength: '1000', placeholder: t('reviewPh'), 'aria-label': t('reviewAria') });
   const extra = h('div', { class: 'bt-rate-extra' }, h('div', { class: 'bt-rate-extra-inner' }, text));
-  const sendKids = [markup(ICONS['2gis'], 'bt-cta-ico'), url ? 'Отправить отзыв в 2GIS' : 'Отправить оценку'];
+  const sendKids = [markup(ICONS['2gis'], 'bt-cta-ico'), url ? t('send2gis') : t('sendRating')];
   const send = url
     ? h('a', { class: 'bt-cta bt-send', href: url, target: '_blank', rel: 'noopener noreferrer', 'aria-disabled': 'true' }, ...sendKids)
     : h('button', { class: 'bt-cta bt-send', type: 'button', 'aria-disabled': 'true' }, ...sendKids);
   const note = h('p', { class: 'bt-rate-note', 'aria-live': 'polite' });
-  const starWord = (n) => (n === 1 ? 'звезду' : n < 5 ? 'звезды' : 'звёзд');
 
   function choose(n) {
     rating = n;
@@ -493,67 +534,68 @@ function ratingBlock(prof, opts) {
   send.addEventListener('click', (e) => {
     if (!rating) {
       e.preventDefault();
-      note.textContent = 'Сначала выберите количество звёзд.';
+      note.textContent = t('pickStars');
       starBtns[0].focus();
       return;
     }
     if (opts.preview) {
       e.preventDefault();
-      note.textContent = 'В предпросмотре оценка не отправляется.';
+      note.textContent = t('previewNoRate');
       return;
     }
     const words = text.value.trim();
     const copied = words ? copyNow(words) : false;
     opts.onRate && opts.onRate(rating);
-    note.textContent = url
-      ? `Открываем отзывы в 2GIS. Отметьте там ${rating} ${starWord(rating)}${copied ? ', вставьте скопированный текст' : ''} и нажмите «Отправить». Спасибо!`
-      : 'Спасибо за оценку!';
+    if (url) track('review');
+    note.textContent = url ? t('rateGo', rating, copied) : t('rateThanks');
   });
 
+  const title = lang === 'kk' ? (prof.kk.reviewsTitle.trim() || t('rateTitle')) : (prof.reviews.title || t('rateTitle'));
   const block = h('section', { class: 'bt-section bt-rate', 'aria-labelledby': 'bt-rate-title' },
-    h('h2', { class: 'bt-sec-title', id: 'bt-rate-title' }, prof.reviews.title || 'Оцените нас'),
+    h('h2', { class: 'bt-sec-title', id: 'bt-rate-title' }, title),
     stars, caption, extra, send, note);
 
   let fb = null;
   if (prof.feedback.on && (opts.onFeedback || opts.preview)) {
-    fb = feedbackBlock(prof, opts, () => rating);
+    fb = feedbackBlock(prof, opts, () => rating, ctx);
     block.append(fb);
   }
   return block;
 }
 
-function feedbackBlock(prof, opts, getRating) {
-  const msg = h('textarea', { class: 'bt-input', rows: '3', maxlength: '2000', placeholder: 'Расскажите, что случилось', 'aria-label': 'Что пошло не так', required: true });
-  const contact = h('input', { class: 'bt-input', type: 'text', maxlength: '120', placeholder: 'Ваш телефон (необязательно)', 'aria-label': 'Как с вами связаться', autocomplete: 'tel' });
+const FB_ERRORS = { offline: 'fbOffline', too_many: 'fbTooMany', failed: 'fbFail' };
+
+function feedbackBlock(prof, opts, getRating, ctx) {
+  const { t, lang } = ctx;
+  const msg = h('textarea', { class: 'bt-input', rows: '3', maxlength: '2000', placeholder: t('fbPh'), 'aria-label': t('fbAria'), required: true });
+  const contact = h('input', { class: 'bt-input', type: 'text', maxlength: '120', placeholder: t('fbContactPh'), 'aria-label': t('fbContactAria'), autocomplete: 'tel' });
   const status = h('p', { class: 'bt-fb-status', 'aria-live': 'polite' });
   const via = opts.preview ? prof.feedback.mode === 'whatsapp' : opts.feedbackVia === 'whatsapp';
-  const send = h('button', { class: 'bt-cta bt-cta--ghost', type: 'submit' }, markup(ICONS.chat, 'bt-cta-ico'), via ? 'Написать в WhatsApp' : 'Отправить сообщение');
+  const send = h('button', { class: 'bt-cta bt-cta--ghost', type: 'submit' }, markup(ICONS.chat, 'bt-cta-ico'), via ? t('fbSendWa') : t('fbSend'));
   const form = h('form', { class: 'bt-fb', novalidate: true },
-    h('h3', { class: 'bt-fb-title' }, 'Что-то пошло не так?'),
-    h('p', { class: 'bt-fb-lead' }, via
-      ? 'Напишите — сообщение уйдёт владельцу в WhatsApp, а не в публичные отзывы.'
-      : 'Напишите — сообщение получит только владелец, оно не попадёт в публичные отзывы.'),
+    h('h3', { class: 'bt-fb-title' }, t('fbTitle')),
+    h('p', { class: 'bt-fb-lead' }, via ? t('fbLeadWa') : t('fbLeadInbox')),
     msg, contact, send, status);
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const message = msg.value.trim();
-    if (!message) { status.textContent = 'Напишите пару слов о том, что случилось.'; status.className = 'bt-fb-status is-error'; msg.focus(); return; }
-    if (opts.preview) { status.textContent = 'В предпросмотре сообщение не отправляется.'; status.className = 'bt-fb-status'; return; }
+    if (!message) { status.textContent = t('fbEmpty'); status.className = 'bt-fb-status is-error'; msg.focus(); return; }
+    if (opts.preview) { status.textContent = t('previewNoFb'); status.className = 'bt-fb-status'; return; }
     send.disabled = true;
-    status.textContent = 'Отправляем…';
+    status.textContent = t('fbSending');
     status.className = 'bt-fb-status';
     try {
       await opts.onFeedback({ message, contact: contact.value.trim(), rating: getRating() || null });
       if (via) {
-        status.textContent = 'Открыли WhatsApp — нажмите там «Отправить».';
+        status.textContent = t('fbWaOpened');
         status.className = 'bt-fb-status is-ok';
         send.disabled = false;
       } else {
-        form.replaceChildren(h('div', { class: 'bt-fb-done' }, markup(ICONS.check, 'bt-fb-done-ico'),
-          h('p', null, 'Спасибо! Сообщение получено, мы разберёмся.')));
+        form.replaceChildren(h('div', { class: 'bt-fb-done' }, markup(ICONS.check, 'bt-fb-done-ico'), h('p', null, t('fbDone'))));
       }
     } catch (err) {
-      status.textContent = err.message || 'Не получилось отправить. Попробуйте ещё раз.';
+      const key = FB_ERRORS[err && err.code];
+      status.textContent = key ? t(key) : (lang === 'ru' && err && err.message) || t('fbFail');
       status.className = 'bt-fb-status is-error';
       send.disabled = false;
     }
@@ -561,20 +603,24 @@ function feedbackBlock(prof, opts, getRating) {
   return form;
 }
 
-function placeBlock(prof) {
+function placeBlock(prof, ctx) {
+  const { t, lang, track } = ctx;
   const p = prof.place;
-  const st = openStatus(p);
+  const st = openStatus(p, new Date(), lang);
   const route = mapUrl(prof);
   const today = (new Date().getDay() + 6) % 7;
+  const dayNames = t('days');
+  const address = local(prof, lang, 'address', p.address);
   const block = h('section', { class: 'bt-section bt-place', 'aria-labelledby': 'bt-place-title' },
-    h('h2', { class: 'bt-sec-title', id: 'bt-place-title' }, 'Адрес и время работы'));
+    h('h2', { class: 'bt-sec-title', id: 'bt-place-title' }, t('placeTitle')));
 
-  if (p.address) {
+  if (address) {
     const row = h('div', { class: 'bt-place-row' },
       markup(ICONS['2gis'], 'bt-place-ico'),
-      h('p', { class: 'bt-place-addr' }, p.address));
+      h('p', { class: 'bt-place-addr' }, address));
     if (route) {
-      row.append(h('a', { class: 'bt-route', href: route, target: '_blank', rel: 'noopener noreferrer' }, markup(ICONS.route, 'bt-route-ico'), 'Маршрут'));
+      row.append(h('a', { class: 'bt-route', href: route, target: '_blank', rel: 'noopener noreferrer', onclick: () => track('route') },
+        markup(ICONS.route, 'bt-route-ico'), t('route')));
     }
     block.append(row);
   }
@@ -586,33 +632,50 @@ function placeBlock(prof) {
     const list = h('dl', { class: 'bt-week' });
     for (const g of groupDays(p)) {
       const isToday = today >= g.from && today <= g.to;
-      const days = g.from === g.to ? DAYS[g.from] : `${DAYS[g.from]}–${DAYS[g.to]}`;
+      const days = g.from === g.to ? dayNames[g.from] : `${dayNames[g.from]}–${dayNames[g.to]}`;
       list.append(h('div', { class: 'bt-week-row' + (isToday ? ' is-today' : '') },
-        h('dt', null, days, isToday ? h('span', { class: 'bt-today' }, 'сегодня') : null),
-        h('dd', null, g.day.off ? 'Выходной' : `${g.day.open}–${g.day.close}`)));
+        h('dt', null, days, isToday ? h('span', { class: 'bt-today' }, t('today')) : null),
+        h('dd', null, g.day.off ? t('dayOff') : `${g.day.open}–${g.day.close}`)));
     }
     hours.append(list);
   }
-  if (p.note) hours.append(h('p', { class: 'bt-hours-note' }, p.note));
+  const note = local(prof, lang, 'note', p.note);
+  if (note) hours.append(h('p', { class: 'bt-hours-note' }, note));
   block.append(hours);
   return block;
+}
+
+function langSwitch(lang, t, onLang) {
+  const box = h('div', { class: 'bt-lang', role: 'group', 'aria-label': t('langAria') });
+  for (const l of LANGS) {
+    const b = h('button', { class: 'bt-lang-btn', type: 'button', lang: l, title: LANG_NAMES[l], 'aria-pressed': String(l === lang) }, LANG_SHORT[l]);
+    b.addEventListener('click', () => { if (l !== lang) onLang(l); });
+    box.append(b);
+  }
+  return box;
 }
 
 /**
  * Рисует страницу-визитку в root. Возвращает функцию очистки.
  * opts: { animate, preview, home, sellerPhone, sellerBrand, cabinetUrl, notFound,
+ *         lang: 'ru' | 'kk', onLang(lang), onTrack(target),
  *         onRate(stars), onFeedback({message, contact, rating}), feedbackVia: 'db' | 'whatsapp' }
  */
 export function render(raw, root, opts = {}) {
   const prof = normalizeProfile(raw);
-  const t = THEMES[prof.theme];
+  const theme = THEMES[prof.theme];
+  const lang = LANGS.includes(opts.lang) ? opts.lang : prof.lang.default;
+  const t = tr(lang);
+  const track = (target) => { if (opts.onTrack) opts.onTrack(target); };
+  const ctx = { t, lang, prof, track };
 
   root.className = [
-    'bt', t.light && 'bt--light', opts.animate === false && 'bt--still',
+    'bt', theme.light && 'bt--light', opts.animate === false && 'bt--still',
     prof.font === 'modern' && 'bt--modern', opts.preview && 'bt--preview',
     `bt--btn-${prof.buttons}`, prof.shape === 'pill' && 'bt--pill',
   ].filter(Boolean).join(' ');
   root.removeAttribute('style');
+  root.lang = lang;
   for (const [k, v] of Object.entries(themeVars(prof))) root.style.setProperty(k, v);
   root.replaceChildren();
 
@@ -620,13 +683,16 @@ export function render(raw, root, opts = {}) {
   const wrap = h('div', { class: 'bt-wrap' });
   root.append(wrap);
 
+  /* Язык */
+  if (prof.lang.on && opts.onLang) wrap.append(h('div', { class: 'bt-top' }, langSwitch(lang, t, opts.onLang)));
+
   /* Карта */
   const mark = prof.avatar
-    ? h('img', { class: 'bt-avatar', src: prof.avatar, alt: prof.name ? `Фото: ${prof.name}` : 'Фото' })
+    ? h('img', { class: 'bt-avatar', src: prof.avatar, alt: prof.name ? t('photoOf', prof.name) : t('photo') })
     : h('span', { class: 'bt-nfc' }, markup(NFC_SVG), h('span', { class: 'bt-nfc-word' }, 'NFC'));
 
-  const name = opts.notFound ? 'Страница не найдена' : (prof.name || (opts.preview ? 'Ваше имя' : ''));
-  const sub = opts.notFound ? 'Проверьте ссылку или карту' : prof.subtitle;
+  const name = opts.notFound ? t('notFound') : (prof.name || (opts.preview ? t('yourName') : ''));
+  const sub = opts.notFound ? t('notFoundSub') : local(prof, lang, 'subtitle', prof.subtitle);
 
   const card = h('div', { class: 'bt-card' },
     markup(CARD_ARCS, 'bt-card-arcs'),
@@ -661,54 +727,54 @@ export function render(raw, root, opts = {}) {
   }
 
   if (opts.notFound) {
-    wrap.append(h('p', { class: 'bt-about' }, 'Такой страницы нет или её адрес изменился.'));
+    wrap.append(h('p', { class: 'bt-about' }, t('notFoundText')));
   } else {
-    if (prof.about) wrap.append(h('p', { class: 'bt-about' }, prof.about));
+    const about = local(prof, lang, 'about', prof.about);
+    if (about) wrap.append(h('p', { class: 'bt-about' }, about));
 
     /* Кнопки */
     const items = prof.links
       .filter((l) => l.on)
       .map((l) => ({ l, action: linkAction(l) }))
       .filter((x) => x.action);
-    const list = h('nav', { class: 'bt-links', 'aria-label': 'Контакты и ссылки' });
-    items.forEach(({ l, action }, i) => list.append(linkItem(l, i, action)));
+    const list = h('nav', { class: 'bt-links', 'aria-label': t('linksAria') });
+    items.forEach(({ l, action }, i) => list.append(linkItem(l, i, action, ctx)));
     if (!items.length && opts.preview) {
-      list.append(h('p', { class: 'bt-empty' }, 'Добавьте кнопки в редакторе — они появятся здесь.'));
+      list.append(h('p', { class: 'bt-empty' }, t('emptyLinks')));
     }
     wrap.append(list);
 
     /* Оценка и «что-то пошло не так» */
-    if (prof.reviews.on) wrap.append(ratingBlock(prof, opts));
+    if (prof.reviews.on) wrap.append(ratingBlock(prof, opts, ctx));
 
     /* Адрес и график */
     if (prof.place.on && (prof.place.address || prof.place.days.some((d) => !d.off) || prof.place.allDay)) {
-      wrap.append(placeBlock(prof));
+      wrap.append(placeBlock(prof, ctx));
     }
   }
 
   /* «Хотите такую же визитку?» */
   const phone = phoneDigits(opts.sellerPhone || '');
   if (phone) {
-    const who = prof.name && !opts.notFound ? ` как у ${prof.name}` : '';
-    const msg = encodeURIComponent(`Здравствуйте! Хочу NFC-визитку${who}.`);
+    const msg = encodeURIComponent(t('promoMsg', prof.name && !opts.notFound ? prof.name : ''));
     wrap.append(h('section', { class: 'bt-end' }, h('div', { class: 'bt-promo' },
-      h('h2', { class: 'bt-promo-title' }, 'Хотите такую же визитку?'),
-      h('p', { class: 'bt-promo-text' }, 'Карта с NFC-чипом и своей страницей: приложили телефон — и клиент уже у вас в WhatsApp.'),
+      h('h2', { class: 'bt-promo-title' }, t('promoTitle')),
+      h('p', { class: 'bt-promo-text' }, t('promoText')),
       h('div', { class: 'bt-promo-actions' },
-        h('a', { class: 'bt-cta', href: `https://wa.me/${phone}?text=${msg}`, target: '_blank', rel: 'noopener noreferrer' },
-          markup(ICONS.whatsapp, 'bt-cta-ico'), 'Заказать в WhatsApp'),
-        h('a', { class: 'bt-cta bt-cta--ghost', href: `tel:+${phone}` },
+        h('a', { class: 'bt-cta', href: `https://wa.me/${phone}?text=${msg}`, target: '_blank', rel: 'noopener noreferrer', onclick: () => track('promo') },
+          markup(ICONS.whatsapp, 'bt-cta-ico'), t('promoOrder')),
+        h('a', { class: 'bt-cta bt-cta--ghost', href: `tel:+${phone}`, onclick: () => track('promo') },
           markup(ICONS.phone, 'bt-cta-ico'), formatPhone(phone)),
       ),
       opts.home && opts.cabinetUrl
-        ? h('p', { class: 'bt-promo-login' }, 'Уже есть визитка? ', h('a', { href: opts.cabinetUrl }, 'Войти в личный кабинет'))
+        ? h('p', { class: 'bt-promo-login' }, t('promoLogin'), h('a', { href: opts.cabinetUrl }, t('promoLoginLink')))
         : null,
     )));
   }
 
   wrap.append(h('footer', { class: 'bt-foot' },
-    h('span', null, `NFC-визитка ${opts.sellerBrand || 'BIRTAP'}`),
-    opts.cabinetUrl ? h('a', { class: 'bt-foot-cab', href: opts.cabinetUrl }, opts.home ? 'Личный кабинет' : 'Изменить страницу') : null,
+    h('span', null, t('footBrand', opts.sellerBrand || 'BIRTAP')),
+    opts.cabinetUrl ? h('a', { class: 'bt-foot-cab', href: opts.cabinetUrl }, opts.home ? t('footCabinet') : t('footEdit')) : null,
   ));
 
   return () => {};

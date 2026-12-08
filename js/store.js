@@ -8,6 +8,7 @@ const DEMO_PAGES = 'birtap:demo-pages';
 const DEMO_OLD = 'birtap:demo-profile';
 const DEMO_FEEDBACK = 'birtap:demo-feedback';
 const DEMO_RATINGS = 'birtap:demo-ratings';
+const DEMO_STATS = 'birtap:demo-stats';
 const SUPABASE_LIB = new URL('./vendor/supabase.js', import.meta.url).href;
 
 export const SLUG_RE = /^[a-z0-9][a-z0-9-]{2,31}$/;
@@ -34,7 +35,10 @@ const anonHeaders = () => ({
   Prefer: 'return=minimal',
 });
 
-/** «Что-то пошло не так»: сообщение владельцу визитки. Видит его только владелец, в кабинете. */
+const codeError = (code, message) => Object.assign(new Error(message), { code });
+
+/** «Что-то пошло не так»: сообщение владельцу визитки. Видит его только владелец, в кабинете.
+ *  Ошибки с кодом (offline, too_many, failed) страница показывает на языке посетителя. */
 export async function sendFeedback(slug, { message, contact, rating }) {
   const row = {
     page_slug: slug,
@@ -52,12 +56,12 @@ export async function sendFeedback(slug, { message, contact, rating }) {
   try {
     res = await fetch(`${apiBase()}/feedback`, { method: 'POST', headers: anonHeaders(), body: JSON.stringify(row) });
   } catch {
-    throw new Error('Нет связи с сервером. Проверьте интернет и попробуйте ещё раз.');
+    throw codeError('offline', 'Нет связи с сервером. Проверьте интернет и попробуйте ещё раз.');
   }
   if (!res.ok) {
     const text = await res.text().catch(() => '');
-    if (/too_many/.test(text)) throw new Error('Слишком много сообщений подряд. Попробуйте через несколько минут.');
-    throw new Error('Не получилось отправить. Попробуйте ещё раз.');
+    if (/too_many/.test(text)) throw codeError('too_many', 'Слишком много сообщений подряд. Попробуйте через несколько минут.');
+    throw codeError('failed', 'Не получилось отправить. Попробуйте ещё раз.');
   }
 }
 
@@ -71,9 +75,75 @@ export function sendRating(slug, stars) {
     return;
   }
   fetch(`${apiBase()}/ratings`, {
-    method: 'POST', headers: anonHeaders(), keepalive: true,
+    method: 'POST', headers: anonHeaders(),
     body: JSON.stringify({ page_slug: slug, stars }),
   }).catch(() => {});
+}
+
+/* ---------- статистика ---------- */
+
+const TARGET_RE = /^[a-z0-9_-]{0,24}$/;
+
+/** Дата по времени Алматы: '2026-12-08'. */
+export function almatyDay(date = new Date()) {
+  try {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Almaty', year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
+  } catch {
+    return new Date(date.getTime() + 5 * 3600e3).toISOString().slice(0, 10);
+  }
+}
+export function shiftDay(day, n) {
+  const d = new Date(`${day}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Посетитель открыл визитку (kind 'view') или нажал кнопку ('click', target — тип кнопки). Ошибки не мешают посетителю. */
+export function trackEvent(slug, kind, target = '') {
+  if (!SLUG_RE.test(slug) || !['view', 'click'].includes(kind) || !TARGET_RE.test(target)) return;
+  if (!isConfigured()) {
+    const day = almatyDay();
+    const t = kind === 'view' ? '' : target;
+    const rows = readList(DEMO_STATS);
+    const row = rows.find((r) => r.page_slug === slug && r.day === day && r.kind === kind && r.target === t);
+    if (row) row.hits += 1;
+    else rows.push({ page_slug: slug, day, kind, target: t, hits: 1 });
+    writeList(DEMO_STATS, rows.slice(-5000));
+    return;
+  }
+  fetch(`${apiBase()}/rpc/track_event`, {
+    method: 'POST',
+    headers: { apikey: CONFIG.SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ p_slug: slug, p_kind: kind, p_target: target }),
+  }).catch(() => {});
+}
+
+/** Счётчики → цифры для кабинета: по дням за 30 дней, сегодня / 7 / 30 дней, всего, нажатия по кнопкам. */
+export function summarizeStats(views, clicks, today = almatyDay()) {
+  const byDay = new Map();
+  let total = 0;
+  for (const r of views) {
+    const n = Number(r.hits) || 0;
+    byDay.set(r.day, (byDay.get(r.day) || 0) + n);
+    total += n;
+  }
+  const days = [];
+  for (let i = 29; i >= 0; i--) {
+    const day = shiftDay(today, -i);
+    days.push({ day, views: byDay.get(day) || 0 });
+  }
+  const last = (n) => days.slice(-n).reduce((a, x) => a + x.views, 0);
+  const byTarget = new Map();
+  for (const r of clicks) byTarget.set(r.target, (byTarget.get(r.target) || 0) + (Number(r.hits) || 0));
+  const list = [...byTarget].map(([target, hits]) => ({ target, hits })).filter((x) => x.hits > 0).sort((a, b) => b.hits - a.hits);
+  return { days, today: last(1), week: last(7), month: last(30), total, clicks: list };
+}
+
+function demoStats(slug) {
+  const today = almatyDay();
+  const from = shiftDay(today, -29);
+  const rows = readList(DEMO_STATS).filter((r) => r.page_slug === slug);
+  return summarizeStats(rows.filter((r) => r.kind === 'view'), rows.filter((r) => r.kind === 'click' && r.day >= from), today);
 }
 
 function readList(key) {
@@ -131,7 +201,7 @@ export async function createStore() {
  *   loadPage(id)         → { id, slug, data, owner }
  *   savePage(page)       → { id } | { slugTaken: true }      page: { id?, slug, data, owner? }
  *   deletePage(id), assignPage(id, email) → 'ok' | 'no_user' | 'unassigned'
- *   listFeedback(slug), markRead(id, read), deleteFeedback(id), ratingStats(slug)
+ *   listFeedback(slug), markRead(id, read), deleteFeedback(id), ratingStats(slug), pageStats(slug)
  */
 
 function demoStore() {
@@ -151,7 +221,7 @@ function demoStore() {
       return demoPages()
         .slice()
         .sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at)))
-        .map((p) => ({ id: p.id, slug: p.slug, name: p.data?.name || '', updated_at: p.updated_at, owner_email: p.owner_email || '', unread: unreadOf(p.slug) }));
+        .map((p) => ({ id: p.id, slug: p.slug, name: p.data?.name || '', updated_at: p.updated_at, owner_email: p.owner_email || '', unread: unreadOf(p.slug), views_30: demoStats(p.slug).month }));
     },
     async loadPage(id) {
       const p = demoPages().find((x) => x.id === id);
@@ -168,6 +238,7 @@ function demoStore() {
         if (oldSlug !== page.slug) {
           writeList(DEMO_FEEDBACK, readList(DEMO_FEEDBACK).map((f) => (f.page_slug === oldSlug ? { ...f, page_slug: page.slug } : f)));
           writeList(DEMO_RATINGS, readList(DEMO_RATINGS).map((r) => (r.page_slug === oldSlug ? { ...r, page_slug: page.slug } : r)));
+          writeList(DEMO_STATS, readList(DEMO_STATS).map((r) => (r.page_slug === oldSlug ? { ...r, page_slug: page.slug } : r)));
         }
         writeList(DEMO_PAGES, pages);
         return { id: page.id };
@@ -184,6 +255,7 @@ function demoStore() {
       if (p) {
         writeList(DEMO_FEEDBACK, readList(DEMO_FEEDBACK).filter((f) => f.page_slug !== p.slug));
         writeList(DEMO_RATINGS, readList(DEMO_RATINGS).filter((r) => r.page_slug !== p.slug));
+        writeList(DEMO_STATS, readList(DEMO_STATS).filter((r) => r.page_slug !== p.slug));
       }
     },
     async assignPage(id, email) {
@@ -202,6 +274,9 @@ function demoStore() {
     },
     async ratingStats(slug) {
       return summarize(readList(DEMO_RATINGS).filter((r) => r.page_slug === slug));
+    },
+    async pageStats(slug) {
+      return demoStats(slug);
     },
     async uploadAvatar(blob) {
       return await new Promise((resolve, reject) => {
@@ -269,7 +344,7 @@ async function supabaseStore() {
       if (me.admin) {
         const { data, error } = await sb.rpc('admin_pages');
         fail(error);
-        return (data || []).map((p) => ({ ...p, name: p.name || '', owner_email: p.owner_email || '', unread: Number(p.unread) || 0 }));
+        return (data || []).map((p) => ({ ...p, name: p.name || '', owner_email: p.owner_email || '', unread: Number(p.unread) || 0, views_30: p.views_30 == null ? null : Number(p.views_30) }));
       }
       const { data, error } = await sb.from('profiles').select('id,slug,data,updated_at').eq('owner', me.id).order('updated_at', { ascending: false });
       fail(error);
@@ -333,6 +408,16 @@ async function supabaseStore() {
       fail(error);
       return summarize(data || []);
     },
+    async pageStats(slug) {
+      const today = almatyDay();
+      const [v, c] = await Promise.all([
+        sb.from('page_stats').select('day,hits').eq('page_slug', slug).eq('kind', 'view').order('day', { ascending: false }).limit(1000),
+        sb.from('page_stats').select('target,hits').eq('page_slug', slug).eq('kind', 'click').gte('day', shiftDay(today, -29)).limit(1000),
+      ]);
+      fail(v.error);
+      fail(c.error);
+      return summarizeStats(v.data || [], c.data || [], today);
+    },
     async uploadAvatar(blob) {
       const user = await uid();
       const path = `${user.id}/avatar-${Date.now()}.jpg`;
@@ -353,7 +438,7 @@ function ruError(error) {
   if (/rate limit/i.test(m)) return 'Слишком много попыток. Подождите минуту.';
   if (/not_admin/i.test(m)) return 'Это может только администратор.';
   if (/Failed to fetch|NetworkError/i.test(m)) return 'Нет связи с сервером. Проверьте интернет.';
-  if (/relation .*(feedback|ratings|admins).* does not exist|Could not find the (table|function)|column .*owner.* does not exist/i.test(m)) {
+  if (/relation .*(feedback|ratings|admins|page_stats).* does not exist|Could not find the (table|function)|column .*owner.* does not exist/i.test(m)) {
     return 'База устарела: запустите заново supabase/schema.sql в Supabase (SQL Editor → Run).';
   }
   return m;

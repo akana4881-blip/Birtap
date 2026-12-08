@@ -31,6 +31,40 @@ const BLANK = () => normalizeProfile({
   feedback: { on: true, mode: 'inbox' },
 });
 
+/* Шаблоны новой визитки: кнопки [тип, своя надпись, она же на казахском], тема и разделы. */
+const TPL_ICONS = {
+  cup: SVG('<path d="M5 8.5h11V13a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z"/><path d="M16 10h1.5a2.5 2.5 0 0 1 0 5H16"/><path d="M8.5 3.5c0 1 1 1.3 1 2.4M12 3.5c0 1 1 1.3 1 2.4"/><path d="M4 21h14"/>'),
+  dish: SVG('<path d="M3.5 17.5h17"/><path d="M5.5 17.5a6.5 6.5 0 0 1 13 0"/><path d="M12 11V9.5"/><path d="M10.5 9.5h3"/><path d="M2.5 20.5h19"/>'),
+  sparkle: SVG('<path d="M11 3.5l1.9 5.1 5.1 1.9-5.1 1.9L11 17.5l-1.9-5.1L4 10.5l5.1-1.9z"/><path d="M18.5 15l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/>'),
+  scissors: SVG('<circle cx="6.5" cy="17.5" r="2.6"/><circle cx="17.5" cy="17.5" r="2.6"/><path d="M8.3 15.6L17 4.5M15.7 15.6L7 4.5"/>'),
+  bag: SVG('<path d="M5.5 8h13l-1 12.5h-11z"/><path d="M9 10.5V7a3 3 0 0 1 6 0v3.5"/>'),
+  wrench: SVG('<path d="M14.6 4.5a4.6 4.6 0 0 0-4.3 6.2l-5.9 5.9a1.9 1.9 0 0 0 2.7 2.7l5.9-5.9a4.6 4.6 0 0 0 6.2-4.3l-2.7 2.7-2.5-.7-.7-2.5z"/>'),
+  briefcase: SVG('<rect x="3.5" y="7.5" width="17" height="12.5" rx="2.5"/><path d="M9 7.5V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1.5M3.5 12.5h17"/>'),
+  other: SVG('<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><path d="M16.5 13.5v6M13.5 16.5h6"/>'),
+};
+const TIPS = ['tips', 'Оставить чаевые', 'Шайпұл қалдыру'];
+const KASPI_PAY = ['kaspi', 'Оплата Kaspi', 'Kaspi арқылы төлеу'];
+const WA_BOOK = ['whatsapp', 'Записаться в WhatsApp', 'WhatsApp арқылы жазылу'];
+const TEMPLATES = [
+  { id: 'cafe', name: 'Кофейня, кафе', icon: 'cup', theme: 'bordo', sub: 'Кофейня · Алматы',
+    links: [['menu'], ['wifi'], ['whatsapp'], TIPS, KASPI_PAY, ['instagram'], ['2gis']] },
+  { id: 'restaurant', name: 'Ресторан', icon: 'dish', theme: 'graphite', sub: 'Ресторан · Астана',
+    links: [['whatsapp', 'Забронировать стол', 'Үстел брондау'], ['menu'], ['phone'], ['wifi'], TIPS, ['instagram'], ['2gis']] },
+  { id: 'beauty', name: 'Салон красоты', icon: 'sparkle', theme: 'pearl', sub: 'Салон красоты · Алматы',
+    links: [WA_BOOK, ['booking'], ['price'], ['instagram'], KASPI_PAY, ['2gis']] },
+  { id: 'barber', name: 'Барбершоп', icon: 'scissors', theme: 'graphite', sub: 'Барбершоп · Шымкент',
+    links: [['booking', 'Записаться', 'Жазылу'], ['whatsapp'], ['price'], ['tips', 'Чаевые мастеру', 'Шеберге шайпұл'], ['instagram'], ['2gis']] },
+  { id: 'shop', name: 'Магазин', icon: 'bag', theme: 'emerald', sub: 'Магазин одежды · Алматы',
+    links: [['whatsapp', 'Заказать в WhatsApp', 'WhatsApp арқылы тапсырыс беру'], ['kaspi', 'Kaspi магазин', 'Kaspi дүкені'], ['instagram'], ['website', 'Каталог', 'Каталог'], ['telegram'], ['2gis']] },
+  { id: 'auto', name: 'Автосервис', icon: 'wrench', theme: 'sapphire', sub: 'Автосервис · Караганда',
+    links: [['phone'], WA_BOOK, ['price'], ['2gis'], ['instagram']] },
+  { id: 'expert', name: 'Специалист', hint: 'Юрист, риелтор, тренер: без адреса и оценок', icon: 'briefcase', theme: 'sapphire', sub: 'Юрист · Алматы',
+    links: [['whatsapp'], ['phone'], ['telegram'], ['instagram'], ['email'], ['website']], place: false, reviews: false },
+  { id: 'other', name: 'Другое', icon: 'other', theme: 'bordo', sub: 'Чем вы занимаетесь, город',
+    links: [['whatsapp'], ['instagram'], ['2gis'], ['phone']] },
+];
+const SUBTITLE_PH = 'Мастер маникюра, Алматы';
+
 let store;
 let me = null;          // { id, email, admin }
 let pages = [];         // визитки для экрана «Мои визитки»
@@ -47,6 +81,8 @@ let firstPreview = true;
 let previewTimer = 0;
 let authMode = 'signin';
 let qrLib = null;
+let previewLang = null;  // язык предпросмотра; null — как у визитки по умолчанию
+let template = '';       // выбранный шаблон новой визитки
 
 function uid() { return Math.random().toString(36).slice(2, 10); }
 
@@ -274,6 +310,13 @@ function pageItem(p) {
     b.title = `${p.unread} ${plural(p.unread, 'новое сообщение', 'новых сообщения', 'новых сообщений')}`;
     open.append(b);
   }
+  if (p.views_30 != null) {
+    const v = el('span', 'cb-page-views');
+    v.innerHTML = UI.eye;
+    v.append(fmtNum.format(p.views_30));
+    v.title = `Открытий за 30 дней: ${p.views_30}`;
+    open.append(v);
+  }
   if (p.updated_at) open.append(el('span', 'cb-page-date', fmtDay.format(new Date(p.updated_at))));
   open.addEventListener('click', () => openPage(p.id));
 
@@ -299,10 +342,14 @@ function pageItem(p) {
 
 function editorReady() {
   dirty = false;
+  previewLang = null;
+  $('#s-template').hidden = Boolean(pageId);
+  if (!pageId) renderTemplates();
   fillForm();
   preview(true);
   loadInbox();
   loadStats();
+  loadVisits();
   syncAccess();
   $('#back-to-pages').hidden = !(me?.admin || pages.length > 1);
   window.scrollTo(0, 0);
@@ -332,7 +379,9 @@ function openNew() {
   pageId = null;
   savedSlug = '';
   pageOwnerEmail = '';
+  template = '';
   profile = BLANK();
+  $('[data-field="subtitle"]').placeholder = SUBTITLE_PH;
   if (me?.admin && !store.demo) {
     pageOwner = null;
     slug = '';
@@ -413,6 +462,11 @@ function fillForm() {
   $(`input[name="fb-mode"][value="${profile.feedback.mode}"]`).checked = true;
   $('#feedback-phone').value = profile.feedback.phone;
   syncReviews();
+
+  $('#lang-on').checked = profile.lang.on;
+  $(`input[name="lang-default"][value="${profile.lang.default}"]`).checked = true;
+  for (const e of $$('[data-kk]')) e.value = profile.kk[e.dataset.kk] || '';
+  syncLang();
 }
 
 function setStatus(text, kind) {
@@ -424,6 +478,7 @@ function setStatus(text, kind) {
 function changed() {
   dirty = true;
   setStatus('Есть несохранённые изменения.', 'dirty');
+  syncKkPlaceholders();
   preview();
 }
 
@@ -439,6 +494,8 @@ function preview(immediate) {
       sellerPhone: CONFIG.SELLER_PHONE,
       sellerBrand: CONFIG.SELLER_BRAND,
       pageUrl: pageUrl(),
+      lang: previewLang || profile.lang.default,
+      onLang: (l) => { previewLang = l; preview(true); },
     });
     screen.scrollTop = top;
     firstPreview = false;
@@ -619,12 +676,13 @@ function renderLinks(newId) {
     val.addEventListener('input', () => { l.value = val.value; recheck(); changed(); });
     const lab = textInput(l.label, `Надпись: ${t.label}`, 'Надпись на кнопке', 40);
     lab.spellcheck = true;
-    lab.addEventListener('input', () => { l.label = lab.value; changed(); });
+    lab.addEventListener('input', () => { l.label = lab.value; renderKkLabels(); changed(); });
     fields.append(val, lab);
 
     li.append(head, fields, check);
     list.append(li);
   });
+  renderKkLabels();
 }
 
 function move(i, d) {
@@ -849,6 +907,264 @@ function plural(n, one, few, many) {
   return many;
 }
 
+/* ---------- шаблоны ---------- */
+
+function renderTemplates() {
+  $('#templates').replaceChildren(...TEMPLATES.map((tpl) => {
+    const b = el('button', 'cb-tpl');
+    b.type = 'button';
+    b.setAttribute('aria-pressed', String(tpl.id === template));
+    const ico = el('span', 'cb-tpl-ico');
+    ico.innerHTML = TPL_ICONS[tpl.icon];
+    const names = tpl.links.map(([type, label]) => label || LINK_TYPES[type].label);
+    const text = el('span', 'cb-tpl-text');
+    text.append(el('b', null, tpl.name), el('small', null, tpl.hint || names.slice(0, 4).join(', ') + (names.length > 4 ? '…' : '')));
+    b.append(ico, text);
+    b.addEventListener('click', () => applyTemplate(tpl));
+    return b;
+  }));
+}
+
+function applyTemplate(tpl) {
+  const filled = profile.links.some((l) => l.value.trim() || l.ssid.trim());
+  if (filled && !confirm(`Поставить кнопки шаблона «${tpl.name}»? Ссылки и номера, которые вы уже вписали, пропадут.`)) return;
+  template = tpl.id;
+  const labels = {};
+  profile.links = tpl.links.map(([type, label = '', kk = '']) => {
+    const id = uid();
+    if (kk) labels[id] = kk;
+    return { id, type, value: '', ssid: '', label, on: true };
+  });
+  profile.kk.labels = labels;
+  profile.theme = tpl.theme;
+  profile.accent = '';
+  profile.place.on = tpl.place !== false;
+  profile.reviews.on = tpl.reviews !== false;
+  profile.feedback.on = tpl.feedback !== false;
+  $('[data-field="subtitle"]').placeholder = tpl.sub;
+  fillForm();
+  renderTemplates();
+  changed();
+  setStatus(`Шаблон «${tpl.name}»: впишите имя, ссылки и номера, потом нажмите «Сохранить».`, 'dirty');
+}
+
+/* ---------- казахский язык ---------- */
+
+function syncLang() {
+  $('#lang-hint').textContent = profile.lang.on
+    ? 'Вверху визитки — переключатель РУС / ҚАЗ. Если язык телефона казахский, визитка сразу откроется на казахском. Выбор посетителя запоминается.'
+    : 'Переключателя нет: визитка всегда открывается на языке, выбранном ниже.';
+  syncKkPlaceholders();
+  renderKkLabels();
+}
+
+function syncKkPlaceholders() {
+  const ru = {
+    subtitle: profile.subtitle,
+    about: profile.about,
+    address: profile.place.address,
+    note: profile.place.note,
+  };
+  for (const e of $$('[data-kk]')) {
+    const key = e.dataset.kk;
+    if (key === 'reviewsTitle') continue;
+    e.placeholder = ru[key] ? `По-русски: ${ru[key]}` : 'Пусто — покажется русский текст';
+  }
+}
+
+function renderKkLabels() {
+  const box = $('#kk-labels');
+  const custom = profile.links.filter((l) => l.label.trim());
+  if (!custom.length) { box.replaceChildren(); return; }
+  const kids = [el('h4', 'cb-kk-labels-title', 'Ваши надписи на кнопках')];
+  for (const l of custom) {
+    const f = el('label', 'cb-field');
+    const input = textInput(profile.kk.labels[l.id] || '', `По-русски: ${l.label}`, `Надпись «${l.label}» на казахском`, 40);
+    input.lang = 'kk';
+    input.spellcheck = true;
+    input.addEventListener('input', () => {
+      if (input.value.trim()) profile.kk.labels[l.id] = input.value;
+      else delete profile.kk.labels[l.id];
+      previewLang = 'kk';
+      changed();
+    });
+    f.append(el('span', null, `«${l.label}»`), input);
+    kids.push(f);
+  }
+  box.replaceChildren(...kids);
+}
+
+/* ---------- статистика открытий и нажатий ---------- */
+
+const fmtNum = new Intl.NumberFormat('ru-RU');
+const fmtShortDay = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const fmtLongDay = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+const dayDate = (day) => new Date(`${day}T00:00:00Z`);
+// Нажатия не по кнопкам-ссылкам: [название, иконка]
+const SPECIAL_TARGETS = {
+  route: ['Маршрут', 'route'],
+  review: ['Перешли писать отзыв в 2GIS', '2gis'],
+  promo: ['«Хотите такую же визитку?» — видите только вы', 'chat'],
+};
+
+async function loadVisits() {
+  const panel = $('#s-stats');
+  panel.hidden = $('#nav-stats').hidden = !savedSlug;
+  if (!savedSlug) return;
+  const forSlug = savedSlug;
+  const box = $('#visits');
+  box.classList.add('is-loading');
+  try {
+    const s = await store.pageStats(forSlug);
+    if (forSlug === savedSlug) renderVisits(s);
+  } catch (e) {
+    box.replaceChildren(el('p', 'cb-hint is-error', e.message));
+  } finally {
+    box.classList.remove('is-loading');
+  }
+}
+
+function targetInfo(target) {
+  if (SPECIAL_TARGETS[target]) return SPECIAL_TARGETS[target];
+  if (LINK_TYPES[target]) {
+    const same = profile.links.filter((l) => l.type === target);
+    const own = same.length === 1 && same[0].label.trim();
+    return [own || LINK_TYPES[target].label, target];
+  }
+  return [target, 'link'];
+}
+
+function renderVisits(s) {
+  const kids = [];
+  const kpis = el('div', 'cb-kpis');
+  for (const [label, n] of [['Сегодня', s.today], ['За 7 дней', s.week], ['За 30 дней', s.month], ['За всё время', s.total]]) {
+    const k = el('div', 'cb-kpi');
+    k.append(el('span', 'cb-kpi-label', label), el('b', 'cb-kpi-value', fmtNum.format(n)));
+    kpis.append(k);
+  }
+  kids.push(el('h3', 'cb-visits-sub', 'Сколько раз открыли визитку'), kpis);
+  if (s.total) {
+    kids.push(el('h3', 'cb-visits-sub', 'По дням, последние 30 дней'), visitsChart(s.days));
+  } else {
+    kids.push(el('p', 'cb-hint cb-visits-empty', 'Пока визитку никто не открывал. Приложите карту к телефону знакомого — открытие появится здесь.'));
+  }
+
+  kids.push(el('h3', 'cb-visits-sub', 'Что нажимают за 30 дней'));
+  const clicks = s.clicks.filter((c) => c.target !== 'promo' || me?.admin);
+  if (!clicks.length) {
+    kids.push(el('p', 'cb-hint cb-visits-empty', 'Нажатий пока нет. Здесь будет видно, что нажимают чаще: WhatsApp, меню, Kaspi, 2GIS, Wi-Fi…'));
+  } else {
+    const max = Math.max(...clicks.map((c) => c.hits));
+    const list = el('ul', 'cb-clicks');
+    for (const c of clicks) {
+      const [name, icon] = targetInfo(c.target);
+      const li = el('li', 'cb-click');
+      const ico = el('span', 'cb-click-ico');
+      ico.innerHTML = ICONS[icon] || ICONS.link;
+      const bar = el('span', 'cb-click-bar');
+      const fill = el('i');
+      fill.style.width = `${Math.max(3, (c.hits / max) * 100)}%`;
+      bar.append(fill);
+      const n = el('b', 'cb-click-n', fmtNum.format(c.hits));
+      li.title = `${name}: ${c.hits} ${plural(c.hits, 'нажатие', 'нажатия', 'нажатий')}`;
+      li.append(ico, el('span', 'cb-click-name', name), bar, n);
+      list.append(li);
+    }
+    kids.push(list);
+  }
+  kids.push(el('p', 'cb-hint cb-visits-note', 'Один посетитель за один визит считается один раз. Открытия и нажатия с телефона, где вы вошли в этот кабинет, не считаются.'));
+  $('#visits').replaceChildren(...kids);
+}
+
+/** Тики оси: 0, половина и верх — круглые числа, половина тоже целая. */
+function niceMax(n) {
+  if (n <= 2) return 2;
+  const p = 10 ** Math.floor(Math.log10(n));
+  for (const m of [1, 2, 4, 6, 8, 10]) {
+    const v = m * p;
+    if (v >= n && v % 2 === 0) return v;
+  }
+  return 10 * p;
+}
+
+function visitsChart(days) {
+  const top = niceMax(Math.max(...days.map((d) => d.views)));
+  const last = days.length - 1;
+  const dayName = (i) => (i === last ? 'сегодня' : fmtLongDay.format(dayDate(days[i].day)));
+
+  const plot = el('div', 'cb-chart-plot');
+  plot.tabIndex = 0;
+  plot.setAttribute('role', 'img');
+  plot.setAttribute('aria-label', `Открытия по дням за 30 дней, всего ${days.reduce((a, d) => a + d.views, 0)}. Стрелками влево и вправо можно смотреть по дням.`);
+  for (const v of [top, top / 2]) {
+    const g = el('span', 'cb-chart-grid');
+    g.style.bottom = `${(v / top) * 100}%`;
+    g.append(el('span', 'cb-chart-tick', fmtNum.format(v)));
+    plot.append(g);
+  }
+  const zero = el('span', 'cb-chart-grid cb-chart-grid--zero');
+  zero.append(el('span', 'cb-chart-tick', '0'));
+  plot.append(zero);
+
+  const cols = el('div', 'cb-chart-cols');
+  const tip = el('div', 'cb-chart-tip');
+  tip.hidden = true;
+  const colEls = days.map((d, i) => {
+    const col = el('span', 'cb-chart-col');
+    const bar = el('i');
+    bar.style.height = `${(d.views / top) * 100}%`;
+    col.append(bar);
+    col.addEventListener('pointerenter', () => showTip(i));
+    col.addEventListener('pointerdown', () => showTip(i));
+    col.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') hideTip(); });
+    cols.append(col);
+    return col;
+  });
+  let active = -1;
+  function showTip(i) {
+    if (active >= 0) colEls[active].classList.remove('is-hover');
+    active = i;
+    colEls[i].classList.add('is-hover');
+    const n = days[i].views;
+    tip.replaceChildren(el('b', null, fmtNum.format(n)), el('span', null, ` ${plural(n, 'открытие', 'открытия', 'открытий')} · ${dayName(i)}`));
+    tip.style.left = `${((i + 0.5) / days.length) * 100}%`;
+    tip.style.setProperty('--shift', i < 4 ? '-12%' : i > last - 4 ? '-88%' : '-50%');
+    tip.hidden = false;
+  }
+  function hideTip() {
+    if (active >= 0) colEls[active].classList.remove('is-hover');
+    active = -1;
+    tip.hidden = true;
+  }
+  plot.addEventListener('focus', () => showTip(active >= 0 ? active : last));
+  plot.addEventListener('blur', hideTip);
+  plot.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    showTip(Math.min(last, Math.max(0, (active >= 0 ? active : last) + (e.key === 'ArrowRight' ? 1 : -1))));
+  });
+  cols.append(tip);
+  plot.append(cols);
+
+  const axis = el('div', 'cb-chart-axis');
+  axis.append(el('span', null, fmtShortDay.format(dayDate(days[0].day))), el('span', null, 'сегодня'));
+
+  // Те же цифры таблицей — для экранного диктора.
+  const table = el('table', 'cb-sr');
+  table.append(el('caption', null, 'Открытия визитки по дням'));
+  const body = el('tbody');
+  days.forEach((d, i) => {
+    const tr = el('tr');
+    tr.append(el('th', null, dayName(i)), el('td', null, String(d.views)));
+    body.append(tr);
+  });
+  table.append(body);
+
+  const wrap = el('div', 'cb-chart');
+  wrap.append(plot, axis, table);
+  return wrap;
+}
+
 /* ---------- фото ---------- */
 
 async function squareJpeg(file, size = 512) {
@@ -1013,6 +1329,20 @@ function bindEditor() {
   }));
   $('#feedback-phone').addEventListener('input', (e) => { profile.feedback.phone = e.target.value; changed(); });
 
+  // Казахский язык
+  $('#lang-on').addEventListener('change', (e) => { profile.lang.on = e.target.checked; syncLang(); changed(); });
+  $$('input[name="lang-default"]').forEach((r) => r.addEventListener('change', () => {
+    profile.lang.default = r.value;
+    previewLang = null;
+    changed();
+  }));
+  for (const f of $$('[data-kk]')) {
+    f.addEventListener('input', () => { profile.kk[f.dataset.kk] = f.value; previewLang = 'kk'; changed(); });
+  }
+
+  // Статистика
+  $('#stats-refresh').addEventListener('click', loadVisits);
+
   // Мои визитки
   $('#pages-search').addEventListener('input', renderPages);
   $('#page-new').addEventListener('click', openNew);
@@ -1049,7 +1379,7 @@ function bindEditor() {
   $('#inbox-refresh').addEventListener('click', () => { loadInbox(); loadStats(); });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') return;
-    if (!$('#editor').hidden && savedSlug) { loadInbox(); loadStats(); }
+    if (!$('#editor').hidden && savedSlug) { loadInbox(); loadStats(); loadVisits(); }
     else if (!$('#pages').hidden) showPages(true);
   });
 
@@ -1149,7 +1479,7 @@ async function save() {
     pageId = res.id;
     savedSlug = slug;
     setStatus('Сохранено. Страница по ссылке уже обновилась.', 'ok');
-    if (first) { loadInbox(); loadStats(); syncAccess(); }
+    if (first) { loadInbox(); loadStats(); loadVisits(); syncAccess(); $('#s-template').hidden = true; }
     store.listPages().then((list) => {
       pages = list;
       $('#back-to-pages').hidden = !(me?.admin || pages.length > 1);

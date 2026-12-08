@@ -187,12 +187,64 @@ drop trigger if exists ratings_rate_limit on public.ratings;
 create trigger ratings_rate_limit before insert on public.ratings
   for each row execute function public.birtap_rate_limit();
 
--- 5. Для администратора: список всех визиток и выдача доступа клиенту.
-create or replace function public.admin_pages()
-returns table (id uuid, slug text, name text, updated_at timestamptz, owner_email text, unread bigint)
+-- 5. Статистика: сколько раз открыли визитку и нажали на кнопки.
+--    Хранятся только счётчики по дням (по времени Алматы), без данных о посетителях.
+create table if not exists public.page_stats (
+  page_slug text not null references public.profiles (slug) on update cascade on delete cascade,
+  day date not null,
+  kind text not null,                 -- 'view' — открыли визитку, 'click' — нажали кнопку
+  target text not null default '',    -- какую кнопку: whatsapp, kaspi, 2gis, route, review…
+  hits integer not null default 0,
+  primary key (page_slug, day, kind, target),
+  constraint page_stats_kind check (kind in ('view', 'click')),
+  constraint page_stats_target check (target ~ '^[a-z0-9_-]{0,24}$')
+);
+alter table public.page_stats enable row level security;
+grant select on public.page_stats to authenticated;
+
+drop policy if exists "page_stats_owner_select" on public.page_stats;
+create policy "page_stats_owner_select" on public.page_stats
+  for select to authenticated
+  using (public.is_admin() or exists (select 1 from public.profiles p where p.slug = page_slug and p.owner = auth.uid()));
+
+-- Посетитель без входа может только прибавить единицу через эту функцию.
+-- Прочитать или изменить счётчики он не может. Больше 20 000 в день на одну кнопку не считается.
+create or replace function public.track_event(p_slug text, p_kind text, p_target text default '')
+returns void
+language plpgsql security definer set search_path = public as $$
+declare
+  d date := (now() at time zone 'Asia/Almaty')::date;
+  t text := coalesce(p_target, '');
+begin
+  if p_kind is null or p_kind not in ('view', 'click') or t !~ '^[a-z0-9_-]{0,24}$' then
+    return;
+  end if;
+  if p_kind = 'view' then
+    t := '';
+  end if;
+  if not exists (select 1 from public.profiles where slug = p_slug) then
+    return;
+  end if;
+  insert into public.page_stats as s (page_slug, day, kind, target, hits)
+  values (p_slug, d, p_kind, t, 1)
+  on conflict (page_slug, day, kind, target) do update
+    set hits = s.hits + 1
+    where s.hits < 20000;
+end;
+$$;
+revoke all on function public.track_event(text, text, text) from public;
+grant execute on function public.track_event(text, text, text) to anon, authenticated;
+
+-- 6. Для администратора: список всех визиток и выдача доступа клиенту.
+drop function if exists public.admin_pages();
+create function public.admin_pages()
+returns table (id uuid, slug text, name text, updated_at timestamptz, owner_email text, unread bigint, views_30 bigint)
 language sql stable security definer set search_path = public as $$
   select p.id, p.slug, p.data ->> 'name', p.updated_at, u.email::text,
-         (select count(*) from public.feedback f where f.page_slug = p.slug and not f.is_read)
+         (select count(*) from public.feedback f where f.page_slug = p.slug and not f.is_read),
+         (select coalesce(sum(s.hits), 0)::bigint from public.page_stats s
+           where s.page_slug = p.slug and s.kind = 'view'
+             and s.day > (now() at time zone 'Asia/Almaty')::date - 30)
   from public.profiles p
   left join auth.users u on u.id = p.owner
   where public.is_admin()
