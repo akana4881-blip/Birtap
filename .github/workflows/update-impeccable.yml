@@ -1,0 +1,25 @@
+name: Update impeccable
+
+# Cloud Claude sessions can't reach impeccable.style, so the plugin in .claude/ is refreshed here.
+on:
+  schedule:
+    - cron: '23 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npx -y impeccable@latest update -y --providers=claude --scope=project < /dev/null
+      - name: Commit changes
+        run: |
+          git add -A
+          git diff --cached --quiet && exit 0
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Update impeccable plugin'
+          git push
