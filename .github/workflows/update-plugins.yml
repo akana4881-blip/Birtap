@@ -1,0 +1,35 @@
+name: Update plugins
+
+# Cloud Claude sessions can't reach impeccable.style, so the plugins in .claude/ are refreshed here.
+on:
+  schedule:
+    - cron: '23 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npx -y impeccable@latest update -y --providers=claude --scope=project < /dev/null
+      - name: Update rea (skill + MCP version pin)
+        run: |
+          v=$(npm view rea-agents version)
+          npm pack "rea-agents@$v" --silent >/dev/null
+          tar xzf "rea-agents-$v.tgz" package/skills package/LICENSE
+          rm -rf .claude/skills/reverse-engineer-anything "rea-agents-$v.tgz"
+          mv package/skills/reverse-engineer-anything .claude/skills/
+          mv package/LICENSE .claude/skills/reverse-engineer-anything/
+          rm -rf package
+          sed -i "s/rea-agents@[0-9][^\"]*/rea-agents@$v/" .mcp.json
+      - name: Commit changes
+        run: |
+          git add -A
+          git diff --cached --quiet && exit 0
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Update Claude plugins'
+          git push
